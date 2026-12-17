@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/quest_service.dart';
 import 'complete_quest_screen.dart';
 import 'mini_drop_card.dart';
+import 'upcoming_shared_lore.dart';
 
 class QuestsScreen extends StatefulWidget {
   final Map<String, dynamic> profile;
@@ -197,6 +198,11 @@ class _QuestsScreenState extends State<QuestsScreen> {
     Map<String, dynamic> quest,
   ) async {
     if (quest['status'] != 'active') return;
+    final date = quest['scheduledAt'];
+    if (date is Timestamp && DateTime.now().isBefore(date.toDate())) {
+      showMessage('Make it Canon after the scheduled time.');
+      return;
+    }
 
     final completed = await Navigator.push<bool>(
       context,
@@ -579,6 +585,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
     final completed = data['status'] == 'completed';
 
     final active = data['status'] == 'active';
+    final scheduled = data['scheduledAt'];
+    final upcoming = active && scheduled is Timestamp && DateTime.now().isBefore(scheduled.toDate());
 
     final people = (data['people'] as num?)?.toInt() ?? 1;
 
@@ -758,6 +766,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
                     Text(
                       completed
                           ? 'Completed'
+                          : upcoming
+                          ? 'Upcoming'
                           : active
                           ? 'In Progress'
                           : 'Unavailable',
@@ -788,16 +798,19 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   'Going with: ${(data['plannedFriends'] as Map).values.map((v) => '@$v').join(', ')}',
                 ),
               ),
+            if (scheduled is Timestamp)
+              Padding(padding: const EdgeInsets.only(bottom: 8),
+                child: Text('Scheduled: ${MaterialLocalizations.of(context).formatFullDate(scheduled.toDate().toLocal())} · ${TimeOfDay.fromDateTime(scheduled.toDate().toLocal()).format(context)}')),
             // COMPLETE QUEST BUTTON
             if (active)
               ElevatedButton.icon(
-                onPressed: _isLoading
+                onPressed: _isLoading || upcoming
                     ? null
                     : () => openCompleteQuest(doc.id, data),
 
                 icon: const Icon(Icons.add_a_photo_outlined, size: 20),
 
-                label: const Text('Make it Canon'),
+                label: Text(upcoming ? 'Available after scheduled time' : 'Make it Canon'),
               )
             else if (completed)
               Container(
@@ -1124,6 +1137,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
               const SizedBox(height: 20),
 
+              if (_questFilter != 'completed')
+                UpcomingSharedLore(savedQuestIds: quests.map((q) => q.id).toSet()),
               // QUEST LIST
               if (questSnapshot.hasError)
                 const Text('Gagal memuat quests.')

@@ -516,7 +516,7 @@ class _CastScreenState extends State<CastScreen> {
               onPressed: _busy
                   ? null
                   : () async {
-                      if (date != null && DateTime.now().isBefore(date)) {
+                      if (date == null || DateTime.now().isBefore(date)) {
                         message('Confirm after the scheduled activity begins.');
                         return;
                       }

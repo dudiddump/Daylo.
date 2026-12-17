@@ -43,10 +43,26 @@ class GroupLoreService {
     'accepted': FieldValue.arrayUnion([uid]),
     'updatedAt': FieldValue.serverTimestamp(),
   });
-  Future<void> confirm(String id) => plans.doc(id).update({
-    'done': FieldValue.arrayUnion([uid]),
-    'updatedAt': FieldValue.serverTimestamp(),
-  });
+  Future<void> confirm(String id) async {
+    final ref = plans.doc(id);
+    await _db.runTransaction((tx) async {
+      final p = (await tx.get(ref)).data();
+      if (p == null || p['status'] != 'open') {
+        throw StateError('Plan unavailable.');
+      }
+      final members = (p['members'] as List?) ?? const [];
+      final accepted = (p['accepted'] as List?) ?? const [];
+      final date = p['scheduledAt'];
+      if (!members.contains(uid) || !accepted.toSet().containsAll(members) ||
+          date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
+        throw StateError('Everyone must accept and the scheduled time must arrive.');
+      }
+      tx.update(ref, {
+        'done': FieldValue.arrayUnion([uid]),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
   Future<void> cancel(String id) => plans.doc(id).update({
     'status': 'cancelled',
     'updatedAt': FieldValue.serverTimestamp(),
@@ -66,7 +82,9 @@ class GroupLoreService {
       }
       final members = List<String>.from(p['members'] as List);
       final done = List<String>.from(p['done'] as List);
-      if (!members.contains(uid) || !done.toSet().containsAll(members)) {
+      final date = p['scheduledAt'];
+      if (!members.contains(uid) || !done.toSet().containsAll(members) ||
+          date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
         throw StateError('Everyone must confirm first.');
       }
       tx.set(ref, {
@@ -76,6 +94,7 @@ class GroupLoreService {
         'source': 'sharedLore',
         'category': 'social',
         'sharedPlanId': id,
+        'scheduledAt': p['scheduledAt'],
         'people': members.length,
         'status': 'active',
         'createdAt': FieldValue.serverTimestamp(),

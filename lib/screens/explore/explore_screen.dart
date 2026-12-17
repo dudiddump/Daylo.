@@ -56,7 +56,7 @@ class _ExploreFilters {
   int get multiplier => total ? people : 1;
   String get budgetText => budget == 'custom'
       ? '${dayloMoney(low)}–${dayloMoney(high)}'
-      : _budgets[budget]!;
+      : (_budgets[budget] ?? 'Any budget');
   num get cap => switch (budget) {
     'free' => 0,
     'student' => 100000,
@@ -139,7 +139,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   List<Activity> get _matches {
-    final vibes = (widget.profile['vibePreferences'] as List?) ?? const [];
+    final rawVibes = widget.profile['vibePreferences'];
+    final vibes = rawVibes is List ? rawVibes.whereType<String>().toList() : <String>[];
     final result = ActivityCatalog.activities.where(_filters.matches).toList();
     result.sort((a, b) {
       final diff =
@@ -344,6 +345,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                 onPressed: _openFilters,
                 icon: const Icon(Icons.tune, size: 18),
                 label: const Text('Filters'),

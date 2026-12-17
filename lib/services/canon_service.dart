@@ -115,6 +115,31 @@ class CanonService {
           throw StateError('Canon Event already exists.');
         }
 
+        // Recheck the original SharedLore plan, including older quests that
+        // did not store scheduledAt. Do not trust a date copied by the UI.
+        if (quest['source'] == 'sharedLore') {
+          final id = quest['sharedPlanId']?.toString() ?? '';
+          if (id.isEmpty) throw StateError('SharedLore plan unavailable.');
+          final group = ((quest['people'] as num?)?.toInt() ?? 2) > 2;
+          final plan = (await transaction.get(
+            _db.collection(group ? 'groupPlans' : 'sharedPlans').doc(id),
+          )).data();
+          if (plan == null ||
+              plan['status'] != (group ? 'open' : 'accepted') ||
+              plan['members'] is! List ||
+              !(plan['members'] as List).contains(userId)) {
+            throw StateError('SharedLore plan unavailable.');
+          }
+          final date = plan['scheduledAt'];
+          if (date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
+            throw StateError('Make it Canon after the scheduled time.');
+          }
+          final confirmed = group
+              ? ((plan['done'] as List?) ?? const []).toSet().containsAll(plan['members'] as List)
+              : plan['senderDone'] == true && plan['receiverDone'] == true;
+          if (!confirmed) throw StateError('Everyone must confirm the activity first.');
+        }
+
         // CREATE CANON EVENT
 
         transaction.set(canonDocument, {

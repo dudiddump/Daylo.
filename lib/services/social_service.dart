@@ -173,10 +173,24 @@ class SocialService {
     'status': 'cancelled',
     'updatedAt': FieldValue.serverTimestamp(),
   });
-  Future<void> confirmPlan(String id, bool sender) => plans.doc(id).update({
-    (sender ? 'senderDone' : 'receiverDone'): true,
-    'updatedAt': FieldValue.serverTimestamp(),
-  });
+  Future<void> confirmPlan(String id, bool sender) async {
+    final ref = plans.doc(id);
+    await _db.runTransaction((tx) async {
+      final p = (await tx.get(ref)).data();
+      if (p == null || p['status'] != 'accepted' ||
+          p[sender ? 'sender' : 'receiver'] != uid) {
+        throw StateError('Plan is not accepted or unavailable.');
+      }
+      final date = p['scheduledAt'];
+      if (date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
+        throw StateError('Confirm after the scheduled time.');
+      }
+      tx.update(ref, {
+        (sender ? 'senderDone' : 'receiverDone'): true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
 
   DocumentReference<Map<String, dynamic>> questRef(String planId) => _db
       .collection('users')
@@ -198,6 +212,9 @@ class SocialService {
       }
       if (plan == null ||
           plan['status'] != 'accepted' ||
+          !(plan['members'] is List && (plan['members'] as List).contains(uid)) ||
+          plan['scheduledAt'] is! Timestamp ||
+          DateTime.now().isBefore((plan['scheduledAt'] as Timestamp).toDate()) ||
           plan['senderDone'] != true ||
           plan['receiverDone'] != true) {
         throw StateError('Both friends must confirm the activity.');
@@ -209,6 +226,7 @@ class SocialService {
         'source': 'sharedLore',
         'category': 'social',
         'sharedPlanId': id,
+        'scheduledAt': plan['scheduledAt'],
         'people': 2,
         'status': 'active',
         'createdAt': FieldValue.serverTimestamp(),
