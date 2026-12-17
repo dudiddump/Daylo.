@@ -1,0 +1,197 @@
+import 'dart:typed_data';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'local_photo_service.dart';
+
+class CanonService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  final LocalPhotoService _photoService = LocalPhotoService();
+
+  String get uid {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('User belum login.');
+    }
+
+    return user.uid;
+  }
+
+  DocumentReference<Map<String, dynamic>> get userRef {
+    return _db.collection('users').doc(uid);
+  }
+
+  CollectionReference<Map<String, dynamic>> get canonRef {
+    return userRef.collection('canonEvents');
+  }
+
+  // COMPLETE QUEST
+
+  Future<void> completeQuest({
+    required String questId,
+    required Uint8List photo,
+    required String location,
+    required String story,
+    required String? mood,
+  }) async {
+    final userId = uid;
+
+    if (questId.isEmpty) {
+      throw ArgumentError('Quest ID is required.');
+    }
+
+    if (photo.isEmpty) {
+      throw ArgumentError('Photo is required.');
+    }
+
+    if (location.trim().length > 100) {
+      throw ArgumentError('Location is too long.');
+    }
+
+    if (story.trim().length > 500) {
+      throw ArgumentError('Story is too long.');
+    }
+
+    const validMoods = ['exhausted', 'neutral', 'good', 'excited', 'amazing'];
+
+    if (mood != null && !validMoods.contains(mood)) {
+      throw ArgumentError('Invalid mood.');
+    }
+
+    final userDocument = _db.collection('users').doc(userId);
+
+    final questDocument = userDocument.collection('quests').doc(questId);
+
+    final canonDocument = userDocument.collection('canonEvents').doc(questId);
+
+    // CHECK QUEST BEFORE SAVING PHOTO
+
+    final initialQuest = await questDocument.get(
+      const GetOptions(source: Source.server),
+    );
+
+    final initialData = initialQuest.data();
+
+    if (initialData == null) {
+      throw StateError('Quest not found.');
+    }
+
+    if (initialData['status'] != 'active') {
+      throw StateError('Quest is no longer active.');
+    }
+
+    // GENERATE UNIQUE LOCAL PHOTO ID
+
+    final photoId = userDocument.collection('canonEvents').doc().id;
+
+    // SAVE PHOTO LOCALLY FIRST
+
+    await _photoService.savePhoto(uid: userId, photoId: photoId, bytes: photo);
+
+    // SAVE CANON AND UPDATE QUEST ATOMICALLY
+
+    try {
+      await _db.runTransaction((transaction) async {
+        final questSnapshot = await transaction.get(questDocument);
+
+        final canonSnapshot = await transaction.get(canonDocument);
+
+        final quest = questSnapshot.data();
+
+        if (quest == null) {
+          throw StateError('Quest not found.');
+        }
+
+        if (quest['status'] != 'active') {
+          throw StateError('Quest already completed.');
+        }
+
+        if (canonSnapshot.exists) {
+          throw StateError('Canon Event already exists.');
+        }
+
+        // CREATE CANON EVENT
+
+        transaction.set(canonDocument, {
+          'questId': questId,
+
+          'title': quest['title']?.toString() ?? 'Untitled Quest',
+
+          'description': quest['description']?.toString() ?? '',
+
+          'source': quest['source']?.toString() ?? 'personal',
+
+          'category': quest['category']?.toString() ?? 'personal',
+
+          'people': (quest['people'] as num?)?.toInt() ?? 1,
+
+          'location': location.trim(),
+
+          'story': story.trim(),
+
+          'mood': mood,
+
+          'photoId': photoId,
+
+          'photoStorage': 'local',
+
+          'completedAt': FieldValue.serverTimestamp(),
+
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        // UPDATE QUEST STATUS
+
+        transaction.update(questDocument, {
+          'status': 'completed',
+
+          'canonId': questId,
+
+          'completedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (_) {
+      // CHECK SERVER BEFORE REMOVING LOCAL PHOTO
+
+      try {
+        final saved = await canonDocument.get(
+          const GetOptions(source: Source.server),
+        );
+
+        if (saved.data()?['photoId'] == photoId) {
+          // The transaction was committed successfully.
+          return;
+        }
+
+        await _photoService.deletePhoto(uid: userId, photoId: photoId);
+      } catch (_) {
+        // Keep the photo if server status is uncertain.
+      }
+
+      rethrow;
+    }
+  }
+
+  // WATCH ALL CANON EVENTS
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchCanonEvents() {
+    return canonRef.orderBy('completedAt', descending: true).snapshots();
+  }
+
+  // WATCH SINGLE CANON EVENT
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchCanonEvent(
+    String canonId,
+  ) {
+    return canonRef.doc(canonId).snapshots();
+  }
+
+  Future<Uint8List?> getCanonPhoto(String photoId) {
+    return _photoService.getPhoto(uid: uid, photoId: photoId);
+  }
+}

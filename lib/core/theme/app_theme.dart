@@ -1,0 +1,182 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'app_colors.dart';
+
+class AppTheme {
+  static ThemeData buildTheme({
+    required Color background,
+    required Color surface,
+    required Color primary,
+    required Color secondary,
+    required Color textColor,
+    required Color onPrimary,
+    Brightness brightness = Brightness.light,
+  }) {
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      scaffoldBackgroundColor: background,
+      colorScheme:
+          ColorScheme.fromSeed(
+            seedColor: primary,
+            brightness: brightness,
+          ).copyWith(
+            primary: primary,
+            secondary: secondary,
+            surface: surface,
+            onSurface: textColor,
+            onPrimary: onPrimary,
+          ),
+    );
+
+    return base.copyWith(
+      // GLOBAL TYPOGRAPHY
+      textTheme: base.textTheme
+          .apply(
+            fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
+            bodyColor: textColor,
+            displayColor: textColor,
+          )
+          .copyWith(
+            displayLarge: GoogleFonts.sora(
+              fontSize: 48,
+              fontWeight: FontWeight.w800,
+              color: textColor,
+            ),
+            headlineLarge: GoogleFonts.sora(
+              fontSize: 32,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+            headlineMedium: GoogleFonts.sora(
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+            headlineSmall: GoogleFonts.sora(
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+            titleLarge: GoogleFonts.sora(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+            titleMedium: GoogleFonts.sora(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+            bodyLarge: GoogleFonts.plusJakartaSans(
+              fontSize: 16,
+              color: textColor,
+            ),
+            bodyMedium: GoogleFonts.plusJakartaSans(
+              fontSize: 14,
+              color: textColor,
+            ),
+            bodySmall: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              color: textColor,
+            ),
+          ),
+
+      // APP BAR
+      appBarTheme: AppBarTheme(
+        backgroundColor: background,
+        foregroundColor: textColor,
+        elevation: 0,
+        centerTitle: true,
+        titleTextStyle: GoogleFonts.sora(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: textColor,
+        ),
+      ),
+
+      // PRIMARY BUTTON
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: onPrimary,
+          elevation: 0,
+          minimumSize: const Size(double.infinity, 54),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
+        ),
+      ),
+
+      // SECONDARY BUTTON
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textColor,
+          minimumSize: const Size(double.infinity, 54),
+          side: BorderSide(color: textColor, width: 1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.w500,
+            fontSize: 14,
+          ),
+        ),
+      ),
+
+      // INPUT FIELD
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: primary, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  // MONOCHROME
+  static ThemeData get monochrome => buildTheme(
+    background: AppColors.monoCream,
+    surface: AppColors.monoWhite,
+    primary: AppColors.monoBlack,
+    secondary: AppColors.monoBeige,
+    textColor: AppColors.monoBlack,
+    onPrimary: AppColors.monoWhite,
+  );
+
+  // CHERRY CRUSH
+  static ThemeData get cherryCrush => buildTheme(
+    background: AppColors.cherryCream,
+    surface: AppColors.cherryCream,
+    primary: AppColors.cherryBerry,
+    secondary: AppColors.cherryBlush,
+    textColor: AppColors.cherryBerry,
+    onPrimary: Colors.white,
+  );
+
+  // AFTER HOURS
+  static ThemeData get afterHours => buildTheme(
+    background: AppColors.neonBlack,
+    surface: AppColors.neonNavy,
+    primary: AppColors.neonBlue,
+    secondary: AppColors.neonRed,
+    textColor: AppColors.neonWhite,
+    onPrimary: AppColors.neonBlack,
+    brightness: Brightness.dark,
+  );
+}

@@ -1,0 +1,125 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class GameStats {
+  final int points,
+      count,
+      streak,
+      longestStreak,
+      dailyCount,
+      outsideCount,
+      personalCount,
+      sharedCount;
+  const GameStats({
+    this.points = 0,
+    this.count = 0,
+    this.streak = 0,
+    this.longestStreak = 0,
+    this.dailyCount = 0,
+    this.outsideCount = 0,
+    this.personalCount = 0,
+    this.sharedCount = 0,
+  });
+  int get level => points ~/ 100 + 1;
+  int get progress => points % 100;
+  String get era => level >= 10
+      ? 'Main Character'
+      : level >= 7
+      ? 'The Legend'
+      : level >= 5
+      ? 'The Adventurer'
+      : level >= 3
+      ? 'The Wanderer'
+      : level >= 2
+      ? 'The Explorer'
+      : 'The Beginning';
+
+  static int dayNumber(DateTime date) {
+    final local = date.toLocal();
+    return DateTime.utc(
+          local.year,
+          local.month,
+          local.day,
+        ).millisecondsSinceEpoch ~/
+        86400000;
+  }
+
+  factory GameStats.fromQuests(
+    Iterable<Map<String, dynamic>> quests,
+    DateTime now,
+  ) {
+    int points = 0, count = 0, daily = 0, outside = 0, personal = 0, shared = 0;
+    final days = <int>{};
+    final today = dayNumber(now);
+    for (final quest in quests) {
+      if (quest['status'] != 'completed') continue;
+      final stamp = quest['completedAt'];
+      // Ignore local pending timestamps and malformed records.
+      if (stamp is! Timestamp) continue;
+      final day = dayNumber(stamp.toDate());
+      if (day > today) continue;
+      switch (quest['source']) {
+        case 'miniDrop':
+          points += 10;
+          break;
+        case 'dayDrop':
+          points += 30;
+          daily++;
+          break;
+        case 'outside':
+          points += 20;
+          outside++;
+          break;
+        case 'personal':
+          points += 20;
+          personal++;
+          break;
+        case 'sharedLore':
+          points += 40;
+          shared++;
+          break;
+        default:
+          continue;
+      }
+      count++;
+      days.add(day);
+    }
+    final sorted = days.toList()..sort();
+    int longest = 0, run = 0;
+    int? previous;
+    for (final day in sorted) {
+      run = previous != null && day == previous + 1 ? run + 1 : 1;
+      if (run > longest) longest = run;
+      previous = day;
+    }
+    int current = 0;
+    int cursor = days.contains(today) ? today : today - 1;
+    while (days.contains(cursor)) {
+      current++;
+      cursor--;
+    }
+    return GameStats(
+      points: points,
+      count: count,
+      streak: current,
+      longestStreak: longest,
+      dailyCount: daily,
+      outsideCount: outside,
+      personalCount: personal,
+      sharedCount: shared,
+    );
+  }
+}
+
+class GamificationService {
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchCompletedQuests() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('User belum login.');
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('quests')
+        .where('status', isEqualTo: 'completed')
+        .snapshots();
+  }
+}

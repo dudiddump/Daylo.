@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "982913145831",
+    "project_id": "daylo-3f0a0",
+    "storage_bucket": "daylo-3f0a0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:982913145831:android:ed701131043b438cb4bb42",
+        "android_client_info": {
+          "package_name": "com.example.daylo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD59KxXwUfke3Ipr-UqB9-WEXrDBETxzGA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

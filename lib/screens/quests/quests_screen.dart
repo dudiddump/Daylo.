@@ -1,0 +1,1277 @@
+import '../../core/constants/activity_presentation.dart';
+import '../shared/quest_guide_panel.dart';
+
+import 'dart:async';
+
+import '../../core/theme/cherry_outline.dart';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../services/quest_service.dart';
+import 'complete_quest_screen.dart';
+import 'mini_drop_card.dart';
+
+class QuestsScreen extends StatefulWidget {
+  final Map<String, dynamic> profile;
+
+  const QuestsScreen({super.key, required this.profile});
+
+  @override
+  State<QuestsScreen> createState() => _QuestsScreenState();
+}
+
+class _QuestsScreenState extends State<QuestsScreen> {
+  final QuestService _service = QuestService();
+
+  bool _isLoading = false;
+  // DAYLO_FINAL_DAILY
+  String _dayKey = '';
+  String _dailyBudget = 'any';
+  Timer? _dayTimer;
+
+  String _questFilter = 'all';
+
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _dailyStream;
+
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _questsStream;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _dayKey = _service.todayKey;
+    _dailyStream = _service.watchDailyQuest();
+    _questsStream = _service.watchQuests();
+    _dayTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!mounted || _isLoading || _dayKey == _service.todayKey) return;
+      setState(() {
+        _dayKey = _service.todayKey;
+        _dailyBudget = 'any';
+        _dailyStream = _service.watchDailyQuest();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _dayTimer?.cancel();
+    super.dispose();
+  }
+
+  List<String> get vibes {
+    return List<String>.from(widget.profile['vibePreferences'] ?? []);
+  }
+
+  // SHOW MESSAGE
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // ASYNC ACTION
+
+  Future<void> runAction(Future<void> Function() action) async {
+    if (_isLoading) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await action().timeout(
+        const Duration(seconds: 25),
+      ); // DAYLO_ACTION_TIMEOUT
+    } catch (e) {
+      debugPrint('Quest error: $e');
+      if (!mounted) return;
+      if (e is StateError) {
+        showMessage(e.message.toString());
+        return;
+      }
+      if (!mounted) return;
+      if (e is TimeoutException) {
+        showMessage(
+          'Server response is delayed. Check quest status before retrying.',
+        );
+        return;
+      }
+      if (e is FirebaseException) {
+        showMessage('Firestore: ${e.code}. Check connection and Rules.');
+        return;
+      }
+
+      if (!mounted) return;
+
+      showMessage('Something went wrong. Coba lagi ya.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  // FORMAT PRICE
+
+  String formatPrice(int value) {
+    if (value == 0) return 'Rp0';
+
+    if (value % 1000 == 0) {
+      return 'Rp${value ~/ 1000}K';
+    }
+
+    return 'Rp$value';
+  }
+
+  // CREATE PERSONAL QUEST
+
+  Future<void> createQuest() async {
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+
+      builder: (_) => const CreateQuestDialog(),
+    );
+
+    if (result == null || !mounted) return;
+
+    await runAction(() async {
+      await _service.addPersonalQuest(
+        title: result['title']!,
+        description: result['description']!,
+      );
+
+      if (!mounted) return;
+
+      showMessage('New quest unlocked!');
+    });
+  }
+
+  // DELETE QUEST
+
+  Future<void> confirmDelete(String id, String title) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Drop this quest?'),
+
+        content: Text('Remove "$title" from My Quest Gueh?'),
+
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
+
+            child: const Text('Keep it'),
+          ),
+
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
+
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    await runAction(() => _service.deleteQuest(id));
+  }
+
+  // OPEN MAKE IT CANON
+
+  Future<void> openCompleteQuest(
+    String questId,
+    Map<String, dynamic> quest,
+  ) async {
+    if (quest['status'] != 'active') return;
+
+    final completed = await Navigator.push<bool>(
+      context,
+
+      MaterialPageRoute(
+        builder: (_) => CompleteQuestScreen(questId: questId, quest: quest),
+      ),
+    );
+
+    if (completed != true || !mounted) return;
+
+    showMessage(
+      'Canon Event unlocked! '
+      'You made it happen!',
+    );
+  }
+
+  // DAILY QUEST CARD
+
+  Widget buildDailyCard(Map<String, dynamic>? data, {required bool completed}) {
+    final colors = Theme.of(context).colorScheme;
+
+    final accepted = data?['accepted'] == true;
+
+    final rerolls = (data?['rerolls'] as num?)?.toInt() ?? 0;
+
+    final remaining = (3 - rerolls).clamp(0, 3).toInt();
+
+    final price = dayloDataPrice(data); // DAYLO_QUEST_PRESENTATION
+
+    return Container(
+      padding: const EdgeInsets.all(22),
+
+      decoration: BoxDecoration(
+        color: colors.primary,
+
+        borderRadius: BorderRadius.circular(24),
+      ),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+
+        children: [
+          Row(
+            children: [
+              Icon(
+                completed ? Icons.emoji_events_outlined : Icons.auto_awesome,
+
+                color: colors.onPrimary,
+                size: 30,
+              ),
+
+              const Spacer(),
+
+              Text(
+                completed ? 'CANON EVENT' : "TODAY'S PLOT",
+
+                style: GoogleFonts.spaceMono(
+                  fontSize: 11,
+                  color: colors.onPrimary,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+
+          Text(
+            data?['title']?.toString() ?? 'A little adventure awaits.',
+
+            style: GoogleFonts.sora(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: colors.onPrimary,
+              height: 1.25,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            data?['description']?.toString() ??
+                'Ready to discover your daily quest?',
+
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 14,
+              height: 1.6,
+              color: colors.onPrimary,
+            ),
+          ),
+
+          if (data != null) ...[
+            const SizedBox(height: 20),
+
+            Wrap(
+              spacing: 18,
+              runSpacing: 10,
+
+              children: [
+                Text(
+                  price,
+
+                  style: GoogleFonts.spaceMono(
+                    fontSize: 12,
+                    color: colors.onPrimary,
+                  ),
+                ),
+
+                Text(
+                  data['duration']?.toString() ?? '',
+
+                  style: GoogleFonts.spaceMono(
+                    fontSize: 12,
+                    color: colors.onPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+          const SizedBox(height: 24),
+
+          if (data == null) ...[
+            Text(
+              'Wallet Check',
+              style: TextStyle(
+                color: colors.onPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _dailyBudget,
+                  itemHeight: null,
+                  items: QuestService.budgetLabels.entries
+                      .map(
+                        (e) => DropdownMenuItem<String>(
+                          value: e.key,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(e.value, softWrap: true),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _isLoading
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() => _dailyBudget = value);
+                          }
+                        },
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Solo-friendly quests. Budget is fixed after reveal.',
+              style: TextStyle(color: colors.onPrimary, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+          ] else if (data['budgetChoice'] != null) ...[
+            Text(
+              QuestService.budgetLabels[data['budgetChoice']] ?? 'Any Budget',
+              style: TextStyle(color: colors.onPrimary, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+          ],
+          // REVEAL / ACCEPT
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colors.onPrimary,
+              foregroundColor: colors.primary,
+            ),
+
+            onPressed: _isLoading || accepted || completed
+                ? null
+                : () {
+                    if (data == null) {
+                      runAction(
+                        () => _service.revealDailyQuest(
+                          vibes,
+                          budget: _dailyBudget,
+                        ),
+                      );
+                    } else {
+                      runAction(_service.acceptDailyQuest);
+                    }
+                  },
+
+            child: Text(
+              completed
+                  ? 'Daily Quest Completed!'
+                  : accepted
+                  ? 'Quest Accepted!'
+                  : data == null
+                  ? 'Reveal my quest'
+                  : 'Accept Quest',
+            ),
+          ),
+
+          // PLOT TWIST
+          if (data != null && !accepted && !completed) ...[
+            const SizedBox(height: 10),
+
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: colors.onPrimary),
+
+              onPressed: _isLoading || remaining == 0
+                  ? null
+                  : () {
+                      runAction(() => _service.rerollDailyQuest(vibes));
+                    },
+
+              icon: const Icon(Icons.shuffle, size: 20),
+
+              label: Text('Plot Twist ($remaining left)'),
+            ),
+          ],
+
+          // ACCEPTED INFORMATION
+          if (accepted && !completed) ...[
+            const SizedBox(height: 12),
+
+            Text(
+              'Find your accepted quest below '
+              'and make it canon!',
+
+              textAlign: TextAlign.center,
+
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                height: 1.5,
+                color: colors.onPrimary,
+              ),
+            ),
+          ],
+
+          // COMPLETED INFORMATION
+          if (completed) ...[
+            const SizedBox(height: 12),
+
+            Text(
+              'You made today canon. '
+              'Come back tomorrow for a new quest!',
+
+              textAlign: TextAlign.center,
+
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                height: 1.5,
+                color: colors.onPrimary,
+              ),
+            ),
+          ],
+
+          if (_isLoading)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+
+              child: LinearProgressIndicator(color: colors.onPrimary),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // QUEST SOURCE LABEL
+
+  String sourceLabel(String? source) {
+    switch (source) {
+      case 'miniDrop':
+        return 'MiniDrop';
+      case 'dayDrop':
+        return 'DayDrop';
+
+      case 'outside':
+        return 'From The Outside';
+
+      case 'sharedLore':
+        return 'SharedLore';
+
+      default:
+        return 'Personal Quest';
+    }
+  }
+
+  // QUEST STATUS FILTER
+
+  Widget buildQuestFilters() {
+    final colors = Theme.of(context).colorScheme;
+
+    const filters = {
+      'all': 'All',
+      'active': 'In Progress',
+      'completed': 'Completed',
+    };
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+
+      children: filters.entries.map((entry) {
+        final selected = _questFilter == entry.key;
+
+        return ChoiceChip(
+          label: Text(entry.value),
+
+          selected: selected,
+
+          showCheckmark: false,
+
+          selectedColor: colors.primary,
+
+          backgroundColor: colors.surface,
+
+          labelStyle: TextStyle(
+            fontSize: 12,
+
+            color: selected ? colors.onPrimary : colors.onSurface,
+          ),
+
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(30),
+          ),
+
+          onSelected: (_) {
+            setState(() {
+              _questFilter = entry.key;
+            });
+          },
+        );
+      }).toList(),
+    );
+  }
+
+  // QUEST CARD
+
+  Widget buildQuestCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final colors = Theme.of(context).colorScheme;
+    final typography = Theme.of(context).textTheme;
+
+    final data = doc.data();
+
+    final title = data['title']?.toString() ?? 'Untitled Quest';
+
+    final description = data['description']?.toString() ?? '';
+
+    final source = data['source']?.toString();
+
+    final completed = data['status'] == 'completed';
+
+    final active = data['status'] == 'active';
+
+    final people = (data['people'] as num?)?.toInt() ?? 1;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+
+      child: Container(
+        padding: const EdgeInsets.all(16),
+
+        decoration: BoxDecoration(
+          color: colors.surface,
+
+          borderRadius: BorderRadius.circular(20),
+
+          border: dayloOutlinedCard(
+            context,
+            color: colors.onSurface.withValues(alpha: 0.08),
+          ),
+        ),
+
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+
+          children: [
+            // QUEST HEADER
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.1),
+
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+
+                  child: Icon(
+                    completed
+                        ? Icons.check_circle_outline
+                        : source == 'dayDrop'
+                        ? Icons.auto_awesome
+                        : Icons.flag_outlined,
+
+                    color: colors.primary,
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+
+                    children: [
+                      Text(
+                        sourceLabel(source),
+
+                        style: GoogleFonts.spaceMono(
+                          fontSize: 10,
+                          color: colors.primary,
+                        ),
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      Text(dayloDataTitle(data), style: typography.titleMedium),
+                    ],
+                  ),
+                ),
+
+                if (source != 'dayDrop' && source != 'miniDrop' && active)
+                  IconButton(
+                    tooltip: 'Delete quest',
+
+                    onPressed: _isLoading
+                        ? null
+                        : () => confirmDelete(doc.id, title),
+
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                  ),
+              ],
+            ),
+
+            // DESCRIPTION
+            if (description.isNotEmpty) ...[
+              const SizedBox(height: 14),
+
+              Text(
+                description,
+
+                style: typography.bodySmall?.copyWith(height: 1.6),
+              ),
+            ],
+
+            const SizedBox(height: 16),
+
+            // QUEST DETAILS
+            Wrap(
+              spacing: 14,
+              runSpacing: 8,
+
+              children: [
+                if (data['duration'] != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+
+                    children: [
+                      Icon(Icons.schedule, size: 16, color: colors.primary),
+
+                      const SizedBox(width: 6),
+
+                      Text(
+                        data['duration'].toString(),
+
+                        style: typography.bodySmall,
+                      ),
+                    ],
+                  ),
+
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+
+                  children: [
+                    Icon(Icons.people_outline, size: 16, color: colors.primary),
+
+                    const SizedBox(width: 6),
+
+                    Text(
+                      '$people '
+                      '${people == 1 ? "person" : "people"}',
+
+                      style: typography.bodySmall,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 16),
+
+            // STATUS
+            Align(
+              alignment: Alignment.centerLeft,
+
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+
+                decoration: BoxDecoration(
+                  color: completed
+                      ? Colors.green.withValues(alpha: 0.15)
+                      : colors.primary.withValues(alpha: 0.08),
+
+                  borderRadius: BorderRadius.circular(30),
+                ),
+
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+
+                  children: [
+                    Icon(
+                      completed ? Icons.check_circle : Icons.pending_outlined,
+
+                      size: 16,
+
+                      color: completed ? Colors.green : colors.primary,
+                    ),
+
+                    const SizedBox(width: 6),
+
+                    Text(
+                      completed
+                          ? 'Completed'
+                          : active
+                          ? 'In Progress'
+                          : 'Unavailable',
+
+                      style: typography.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            if (active && data['activityId'] != null)
+              QuestGuidePanel(
+                key: ValueKey(doc.id),
+                activityId: data['activityId'].toString(),
+                mapsQuery: data['mapsQuery']?.toString() ?? '',
+                people: people,
+              ),
+            if (data['plannedFriends'] is Map &&
+                (data['plannedFriends'] as Map).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Going with: ${(data['plannedFriends'] as Map).values.map((v) => '@$v').join(', ')}',
+                ),
+              ),
+            // COMPLETE QUEST BUTTON
+            if (active)
+              ElevatedButton.icon(
+                onPressed: _isLoading
+                    ? null
+                    : () => openCompleteQuest(doc.id, data),
+
+                icon: const Icon(Icons.add_a_photo_outlined, size: 20),
+
+                label: const Text('Make it Canon'),
+              )
+            else if (completed)
+              Container(
+                padding: const EdgeInsets.all(14),
+
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.06),
+
+                  borderRadius: BorderRadius.circular(14),
+                ),
+
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: colors.primary, size: 18),
+
+                    const SizedBox(width: 8),
+
+                    Expanded(
+                      child: Text(
+                        'Canon Event unlocked!',
+
+                        style: typography.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // EMPTY STATE
+
+  Widget buildEmptyState() {
+    final colors = Theme.of(context).colorScheme;
+    final typography = Theme.of(context).textTheme;
+
+    String title;
+    String description;
+
+    switch (_questFilter) {
+      case 'active':
+        title = 'No active quests.';
+
+        description = 'Time to start a new adventure!';
+
+        break;
+
+      case 'completed':
+        title = 'No completed quests yet.';
+
+        description = 'Make your first Canon Event.';
+
+        break;
+
+      default:
+        title = 'Your story starts here.';
+
+        description =
+            'Create a quest or find '
+            'one in The Outside.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+
+      decoration: BoxDecoration(
+        color: colors.surface,
+
+        borderRadius: BorderRadius.circular(20),
+        border: dayloCherryBorder(context),
+      ),
+
+      child: Column(
+        children: [
+          Icon(Icons.flag_outlined, size: 42, color: colors.primary),
+
+          const SizedBox(height: 12),
+
+          Text(
+            title,
+
+            textAlign: TextAlign.center,
+
+            style: typography.titleMedium,
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            description,
+
+            textAlign: TextAlign.center,
+
+            style: typography.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // QUEST LIST
+
+  Widget buildQuestList(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> quests,
+  ) {
+    final filtered = quests.where((doc) {
+      if (_questFilter == 'all') return true;
+
+      return doc.data()['status'] == _questFilter;
+    }).toList();
+
+    if (filtered.isEmpty) {
+      return buildEmptyState();
+    }
+
+    return Column(children: filtered.map(buildQuestCard).toList());
+  }
+
+  // MAIN SCREEN
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final typography = Theme.of(context).textTheme;
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _questsStream,
+
+      builder: (context, questSnapshot) {
+        final quests =
+            questSnapshot.data?.docs ??
+            <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+        final activeCount = quests.where((doc) {
+          return doc.data()['status'] == 'active';
+        }).length;
+
+        final completedCount = quests.where((doc) {
+          return doc.data()['status'] == 'completed';
+        }).length;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+
+            children: [
+              // PAGE HEADER
+
+              Text(
+                'MAKE TODAY CANON',
+
+                style: GoogleFonts.spaceMono(
+                  fontSize: 11,
+                  letterSpacing: 1.2,
+                  color: colors.primary,
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              Text('Quests.', style: typography.headlineLarge),
+
+              const SizedBox(height: 10),
+
+              Text(
+                'Small missions. Big memories.',
+
+                style: typography.bodyMedium,
+              ),
+
+              const SizedBox(height: 24),
+
+              // QUEST STATISTICS
+              if (questSnapshot.hasData && !questSnapshot.hasError)
+                Row(
+                  children: [
+                    Expanded(
+                      child: buildStat(
+                        'In Progress',
+                        activeCount,
+                        Icons.pending_outlined,
+                      ),
+                    ),
+
+                    const SizedBox(width: 12),
+
+                    Expanded(
+                      child: buildStat(
+                        'Completed',
+                        completedCount,
+                        Icons.check_circle_outline,
+                      ),
+                    ),
+                  ],
+                ),
+
+              const SizedBox(height: 30),
+
+              // DAYDROP HEADER
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('DayDrop', style: typography.headlineSmall),
+                  ),
+
+                  Text(
+                    'DAILY QUEST',
+
+                    style: GoogleFonts.spaceMono(
+                      fontSize: 10,
+                      color: colors.primary,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // DAILY QUEST STREAM
+              StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _dailyStream,
+
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Text('Gagal memuat DayDrop.');
+                  }
+
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final dateId = snapshot.data!.id;
+                  if (dateId != _dayKey) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final completed = quests.any((doc) {
+                    return doc.id == 'daily_$dateId' &&
+                        doc.data()['status'] == 'completed';
+                  });
+
+                  String? miniStatus;
+                  for (final doc in quests) {
+                    if (doc.id == 'mini_$dateId') {
+                      miniStatus = doc.data()['status']?.toString();
+                    }
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      buildDailyCard(
+                        snapshot.data!.data(),
+                        completed: completed,
+                      ),
+                      if (!completed &&
+                          snapshot.data!.data()?['activityId'] != null &&
+                          snapshot.data!.data()?['accepted'] != true)
+                        QuestGuidePanel(
+                          key: ValueKey(snapshot.data!.data()?['activityId']),
+                          activityId: snapshot.data!
+                              .data()!['activityId']
+                              .toString(),
+                          mapsQuery:
+                              snapshot.data!.data()!['mapsQuery']?.toString() ??
+                              '',
+                        ),
+                      if (completed)
+                        MiniDropCard(
+                          key: ValueKey(dateId),
+                          dateId: dateId,
+                          status: miniStatus,
+                        ),
+                    ],
+                  );
+                },
+              ),
+
+              const SizedBox(height: 32),
+
+              // MY QUEST GUEH
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'My Quest Gueh',
+
+                      style: typography.headlineSmall,
+                    ),
+                  ),
+
+                  IconButton(
+                    tooltip: 'Create quest',
+
+                    onPressed: _isLoading ? null : createQuest,
+
+                    style: IconButton.styleFrom(
+                      backgroundColor: colors.primary,
+
+                      foregroundColor: colors.onPrimary,
+                    ),
+
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 10),
+
+              Text(
+                'Your story, your own missions.',
+
+                style: typography.bodySmall,
+              ),
+
+              const SizedBox(height: 16),
+
+              // FILTER
+              buildQuestFilters(),
+
+              const SizedBox(height: 20),
+
+              // QUEST LIST
+              if (questSnapshot.hasError)
+                const Text('Gagal memuat quests.')
+              else if (!questSnapshot.hasData)
+                const Center(child: CircularProgressIndicator())
+              else
+                buildQuestList(quests),
+
+              const SizedBox(height: 16),
+
+              Text(
+                'Every little adventure counts.',
+
+                textAlign: TextAlign.center,
+
+                style: typography.bodySmall,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // STATISTICS CARD
+
+  Widget buildStat(String title, int value, IconData icon) {
+    final colors = Theme.of(context).colorScheme;
+    final typography = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+
+      decoration: BoxDecoration(
+        color: colors.surface,
+
+        borderRadius: BorderRadius.circular(18),
+        border: dayloCherryBorder(context),
+      ),
+
+      child: Row(
+        children: [
+          Icon(icon, color: colors.primary, size: 24),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              children: [
+                Text(
+                  '$value',
+
+                  style: GoogleFonts.spaceMono(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: colors.primary,
+                  ),
+                ),
+
+                Text(title, style: typography.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// CREATE QUEST DIALOG
+
+class CreateQuestDialog extends StatefulWidget {
+  const CreateQuestDialog({super.key});
+
+  @override
+  State<CreateQuestDialog> createState() => _CreateQuestDialogState();
+}
+
+class _CreateQuestDialogState extends State<CreateQuestDialog> {
+  final _formKey = GlobalKey<FormState>();
+
+  final _titleController = TextEditingController();
+
+  final _descriptionController = TextEditingController();
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create a new quest'),
+
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+
+            children: [
+              TextFormField(
+                controller: _titleController,
+
+                maxLength: 80,
+
+                decoration: const InputDecoration(
+                  labelText: 'Quest name',
+
+                  hintText: 'What do you wanna do?',
+                ),
+
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Quest name is required.';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              TextFormField(
+                controller: _descriptionController,
+
+                maxLines: 3,
+
+                maxLength: 300,
+
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+
+                  hintText: 'A little more detail...',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.pop(context);
+          },
+
+          child: const Text('Cancel'),
+        ),
+
+        TextButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) {
+              return;
+            }
+
+            Navigator.pop(context, {
+              'title': _titleController.text.trim(),
+
+              'description': _descriptionController.text.trim(),
+            });
+          },
+
+          child: const Text('Create Quest'),
+        ),
+      ],
+    );
+  }
+}

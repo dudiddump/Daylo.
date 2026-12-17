@@ -1,0 +1,333 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/constants/activity_presentation.dart';
+import '../../services/geoapify_places_service.dart';
+import 'daylo_maps_area.dart';
+
+class _CachedPlaces {
+  final DateTime time;
+  final List<DayloPlace> items;
+  _CachedPlaces(this.items) : time = DateTime.now();
+}
+
+class LivePlacesPanel extends StatefulWidget {
+  final String activityId, mapsQuery, searchText;
+  final bool autoSearch;
+  final ValueChanged<DayloPlace>? onChoose;
+  const LivePlacesPanel({
+    super.key,
+    required this.activityId,
+    required this.mapsQuery,
+    this.autoSearch = false,
+    this.searchText = '',
+    this.onChoose,
+  });
+  @override
+  State<LivePlacesPanel> createState() => _LivePlacesPanelState();
+}
+
+class _LivePlacesPanelState extends State<LivePlacesPanel> {
+  static final _cache = <String, _CachedPlaces>{};
+  bool _loading = false, _searched = false;
+  String? _error;
+  List<DayloPlace> _places = [];
+  int _request = 0;
+  bool get _exact => dayloIsCoordinates(widget.mapsQuery);
+  bool get _supported =>
+      dayloPlaceCategories.containsKey(widget.activityId) && !_exact;
+  @override
+  void initState() {
+    super.initState();
+    dayloMapsArea.addListener(_reset);
+    if (widget.autoSearch && _supported) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_loading && !_searched) {
+          _search();
+        }
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant LivePlacesPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activityId != widget.activityId ||
+        oldWidget.mapsQuery != widget.mapsQuery) {
+      _reset();
+    }
+  }
+
+  void _reset() {
+    _request++;
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _loading = false;
+      _searched = false;
+      _places = [];
+      _error = null;
+    });
+    if (widget.autoSearch && _supported) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_loading && !_searched) {
+          _search();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _request++;
+    dayloMapsArea.removeListener(_reset);
+    super.dispose();
+  }
+
+  Future<void> _search({bool refresh = false}) async {
+    if (!_supported || _loading) {
+      return;
+    }
+    final request = ++_request;
+    final area = dayloMapsArea.value;
+    final cacheKey = '${dayloPlaceCategories[widget.activityId]}:$area';
+    final cached = _cache[cacheKey];
+    if (!refresh &&
+        cached != null &&
+        DateTime.now().difference(cached.time) < const Duration(minutes: 5)) {
+      setState(() {
+        _places = cached.items;
+        _searched = true;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+      _places = [];
+      _searched = false;
+    });
+    try {
+      final result = await GeoapifyPlacesService().search(
+        activityId: widget.activityId,
+        area: area,
+      );
+      if (_cache.length >= 24) {
+        _cache.remove(_cache.keys.first);
+      }
+      _cache[cacheKey] = _CachedPlaces(result);
+      if (!mounted || request != _request) {
+        return;
+      }
+      setState(() {
+        _places = result;
+        _searched = true;
+      });
+    } catch (_) {
+      if (!mounted || request != _request) {
+        return;
+      }
+      setState(
+        () => _error = geoapifyKey.isEmpty
+            ? 'Place search is not connected yet.'
+            : 'Couldn’t load places. Please try again.',
+      );
+    } finally {
+      if (mounted && request == _request) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _open(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {
+      /* User-facing fallback below. */
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Unable to open link.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final query = widget.searchText.trim().toLowerCase();
+    final results = _places
+        .where((p) => '${p.name} ${p.address}'.toLowerCase().contains(query))
+        .toList();
+    return Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_exact) ...[
+            OutlinedButton.icon(
+              onPressed: () => dayloOpenMaps(context, widget.mapsQuery),
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Open selected place in Maps'),
+            ),
+          ] else if (!_supported) ...[
+            Text('More spots on Maps', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Discover places for this adventure on Google Maps.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _searched
+                        ? '${results.length} places'
+                        : 'Places to explore',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                if (_searched)
+                  IconButton(
+                    tooltip: 'Refresh places',
+                    onPressed: _loading ? null : () => _search(refresh: true),
+                    icon: const Icon(Icons.refresh, size: 20),
+                  ),
+              ],
+            ),
+            Text(
+              'Near your selected area · Venue prices not verified',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (!_loading && !_searched)
+              OutlinedButton.icon(
+                onPressed: _search,
+                icon: const Icon(Icons.search),
+                label: Text(_error == null ? 'Find places' : 'Try again'),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+            if (_searched && results.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text(
+                  'No places found. Try another activity, area or search.',
+                ),
+              ),
+            for (final p in results) ...[
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(vertical: 5),
+                leading: Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: .09),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    dayloEmoji(widget.activityId),
+                    style: const TextStyle(fontSize: 24),
+                  ),
+                ),
+                title: Text(p.name, style: theme.textTheme.titleSmall),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (p.address.isNotEmpty)
+                        Text(
+                          p.address,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      Text(
+                        [
+                          if (p.distance != null)
+                            '${(p.distance! / 1000).toStringAsFixed(1)} km from area center',
+                          'Check price',
+                        ].join(' · '),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      if (widget.onChoose != null)
+                        Text(
+                          'Plan this quest',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+                onTap: () {
+                  if (widget.onChoose != null) {
+                    widget.onChoose!(p);
+                  } else {
+                    _open(p.mapsUri);
+                  }
+                },
+                trailing: IconButton(
+                  tooltip: 'View on Google Maps',
+                  onPressed: () => _open(p.mapsUri),
+                  icon: const Icon(Icons.map_outlined, size: 20),
+                ),
+              ),
+              const Divider(height: 1),
+            ],
+            if (_searched)
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () =>
+                        _open(Uri.parse('https://www.geoapify.com/')),
+                    child: Text(
+                      'Powered by Geoapify',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _open(
+                      Uri.parse('https://www.openstreetmap.org/copyright'),
+                    ),
+                    child: Text(
+                      '© OpenStreetMap contributors',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+          if (!_exact && widget.mapsQuery.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => dayloOpenMaps(context, widget.mapsQuery),
+              icon: const Icon(Icons.map_outlined, size: 20),
+              label: const Text('Find more on Google Maps'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
