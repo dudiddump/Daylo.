@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show compute;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +37,14 @@ class TimelineImportService {
     if (bytes.length > _maxBytes) {
       throw const FormatException('Choose a JSON export smaller than 25 MB.');
     }
-    final decoded = jsonDecode(utf8.decode(bytes));
+    return compute(parseTimeline, bytes);
+  }
+
+  static Map<String, int> parseTimeline(List<int> bytes) {
+    if (bytes.length > _maxBytes) {
+      throw const FormatException('Choose a JSON export smaller than 25 MB.');
+    }
+    final decoded = jsonDecode(utf8.decode(bytes).replaceFirst(RegExp(r'^\uFEFF'), ''));
     final List<dynamic> entries;
     if (decoded is List) {
       entries = decoded;

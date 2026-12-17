@@ -29,6 +29,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
   // DAYLO_FINAL_DAILY
   String _dayKey = '';
   String _dailyBudget = 'any';
+  final _budgetLow = TextEditingController(text: '1');
+  final _budgetHigh = TextEditingController(text: '100000');
   Timer? _dayTimer;
 
   String _questFilter = 'all';
@@ -57,6 +59,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
   @override
   void dispose() {
     _dayTimer?.cancel();
+    _budgetLow.dispose();
+    _budgetHigh.dispose();
     super.dispose();
   }
 
@@ -357,6 +361,16 @@ class _QuestsScreenState extends State<QuestsScreen> {
               ),
             ),
             const SizedBox(height: 8),
+            if (_dailyBudget == 'custom') ...[
+              TextField(controller: _budgetLow, enabled: !_isLoading,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Minimum (Rp)')),
+              const SizedBox(height: 8),
+              TextField(controller: _budgetHigh, enabled: !_isLoading,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Maximum (Rp)')),
+              const SizedBox(height: 8),
+            ],
             Text(
               'Solo-friendly quests. Budget is fixed after reveal.',
               style: TextStyle(color: colors.onPrimary, fontSize: 12),
@@ -364,7 +378,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
             const SizedBox(height: 12),
           ] else if (data['budgetChoice'] != null) ...[
             Text(
-              QuestService.budgetLabels[data['budgetChoice']] ?? 'Any Budget',
+              data['budgetChoice'] == 'custom'
+                  ? '${dayloMoney(data['budgetLow'] as num? ?? 0)}–${dayloMoney(data['budgetHigh'] as num? ?? 0)}'
+                  : QuestService.budgetLabels[data['budgetChoice']] ?? 'Any Budget',
               style: TextStyle(color: colors.onPrimary, fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -380,10 +396,19 @@ class _QuestsScreenState extends State<QuestsScreen> {
                 ? null
                 : () {
                     if (data == null) {
+                      final low = int.tryParse(_budgetLow.text.trim());
+                      final high = int.tryParse(_budgetHigh.text.trim());
+                      if (_dailyBudget == 'custom' &&
+                          (low == null || high == null || low < 0 || high < low)) {
+                        showMessage('Enter a valid minimum and maximum budget.');
+                        return;
+                      }
                       runAction(
                         () => _service.revealDailyQuest(
                           vibes,
                           budget: _dailyBudget,
+                          low: low,
+                          high: high,
                         ),
                       );
                     } else {

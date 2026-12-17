@@ -86,7 +86,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
     } on FormatException catch (e) {
       _message(e.message);
     } catch (_) {
-      _message('Unable to read Timeline export.');
+      _message('Could not import this file. Choose a readable semantic Timeline JSON export and try again.');
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -116,7 +116,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: colors.primary.withValues(alpha: 0.65),
           width: 1.4,

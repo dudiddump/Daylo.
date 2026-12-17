@@ -32,26 +32,39 @@ class QuestService {
   static const budgetLabels = <String, String>{
     'any': 'Any Budget (No limit)',
     'free': 'Free Adventure Only (Rp0)',
-    'student': 'Student Budget (Rp1.000 - Rp100.000)',
+    'student': 'Student Budget (Rp1 - Rp100.000)',
+    'custom': 'Custom budget',
     'little': 'Little Treat (Rp100.001 - Rp500.000)',
     'main': 'Main Character Mode (Rp500.001+)',
   };
   // DAYLO_PRICE_POLICY
-  bool _matchesBudget(Activity a, String budget) =>
-      dayloMatchesBudget(a.id, a.minCost, a.maxCost, budget);
+  bool _matchesBudget(Activity a, String budget, int? low, int? high) =>
+      budget == 'custom'
+          ? dayloMatchesRange(a.id, a.minCost, a.maxCost, low!, high!)
+          : dayloMatchesBudget(a.id, a.minCost, a.maxCost, budget);
+
+  void _validateBudget(String budget, int? low, int? high) {
+    if (!budgetLabels.containsKey(budget) ||
+        (budget == 'custom' && (low == null || high == null || low < 0 || high < low))) {
+      throw ArgumentError('Invalid budget range.');
+    }
+  }
 
   Activity pickActivity(
     List<String> vibes, {
     List<String> excluded = const [],
     String budget = 'any',
+    int? low,
+    int? high,
   }) {
+    _validateBudget(budget, low, high);
     final available = ActivityCatalog.activities
         .where(
           (a) =>
               a.companions.contains('solo') &&
               (questGuides[a.id]?.minimumPeople ?? 1) == 1 &&
               !excluded.contains(a.id) &&
-              _matchesBudget(a, budget),
+              _matchesBudget(a, budget, low, high),
         )
         .toList();
     if (available.isEmpty) {
@@ -81,19 +94,21 @@ class QuestService {
   Future<void> revealDailyQuest(
     List<String> vibes, {
     String budget = 'any',
+    int? low,
+    int? high,
   }) async {
-    if (!budgetLabels.containsKey(budget)) {
-      throw ArgumentError('Invalid budget.');
-    }
+    _validateBudget(budget, low, high);
     final ref = dailyRef;
     await _db.runTransaction((tx) async {
       final snapshot = await tx.get(ref);
       if (snapshot.exists) return;
-      final activity = pickActivity(vibes, budget: budget);
+      final activity = pickActivity(vibes, budget: budget, low: low, high: high);
       tx.set(ref, {
         ...activityData(activity),
         'date': ref.id,
         'budgetChoice': budget,
+        if (budget == 'custom') 'budgetLow': low,
+        if (budget == 'custom') 'budgetHigh': high,
         'rerolls': 0,
         'accepted': false,
         'seenActivityIds': [activity.id],
@@ -118,6 +133,8 @@ class QuestService {
         vibes,
         excluded: excluded,
         budget: data['budgetChoice']?.toString() ?? 'any',
+        low: (data['budgetLow'] as num?)?.toInt(),
+        high: (data['budgetHigh'] as num?)?.toInt(),
       );
       tx.update(ref, {
         ...activityData(activity),
