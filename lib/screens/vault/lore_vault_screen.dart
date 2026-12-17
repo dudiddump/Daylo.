@@ -109,7 +109,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: _outline(context),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
@@ -136,7 +136,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
     final mood = VaultService.moods[_value(data, 'mood')];
     return InkWell(
       key: ValueKey(doc.id),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => LoreCardScreen(canonId: doc.id)),
       ),
@@ -144,7 +144,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
         decoration: BoxDecoration(
           color: colors.surface,
           border: _outline(context),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -253,7 +253,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: colors.primary,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
@@ -587,7 +587,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
                     ),
                     const SizedBox(height: 20),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(16),
                       child: AspectRatio(
                         aspectRatio: 1,
                         child: CanonPhoto(
@@ -621,7 +621,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
                       decoration: BoxDecoration(
                         color: colors.surface,
                         border: _outline(context),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

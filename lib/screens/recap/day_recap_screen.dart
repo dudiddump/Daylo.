@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/theme_provider.dart';
 import '../../services/gamification_service.dart';
+import '../../services/quest_service.dart';
 import '../../services/canon_service.dart';
 import '../../services/vault_service.dart';
 import '../vault/lore_vault_screen.dart';
@@ -18,9 +19,34 @@ class DayRecapScreen extends StatefulWidget {
 }
 
 class _DayRecapScreenState extends State<DayRecapScreen> {
-  late final _quests = GamificationService().watchCompletedQuests();
-  late final _memories = CanonService().watchCanonEvents();
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _quests;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _memories;
   DateTime _date = DateUtils.dateOnly(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDate();
+  }
+
+  void _loadDate() {
+    final start = Timestamp.fromDate(_date);
+    final end = Timestamp.fromDate(DateTime(_date.year, _date.month, _date.day + 1));
+    _quests = QuestService().questsRef
+        .where('completedAt', isGreaterThanOrEqualTo: start)
+        .where('completedAt', isLessThan: end)
+        .snapshots();
+    _memories = CanonService().canonRef
+        .where('completedAt', isGreaterThanOrEqualTo: start)
+        .where('completedAt', isLessThan: end)
+        .orderBy('completedAt', descending: true)
+        .snapshots();
+  }
+
+  void _selectDate(DateTime value) => setState(() {
+    _date = DateUtils.dateOnly(value);
+    _loadDate();
+  });
 
   bool _onDate(dynamic stamp) =>
       stamp is Timestamp &&
@@ -30,7 +56,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
     final next = DateTime(_date.year, _date.month, _date.day + days);
     if (!next.isBefore(DateTime(2020)) &&
         !next.isAfter(DateUtils.dateOnly(DateTime.now()))) {
-      setState(() => _date = next);
+      _selectDate(next);
     }
   }
 
@@ -41,7 +67,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
     );
-    if (mounted && result != null) setState(() => _date = result);
+    if (mounted && result != null) _selectDate(result);
   }
 
   Widget _card(Widget child) {
@@ -148,14 +174,14 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return _card(
-                        Text('Could not load quests: ${snapshot.error}'),
+                        const Text('Could not load quests. Check your connection and try again.'),
                       );
                     }
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
                     }
                     final docs = snapshot.data!.docs
-                        .where((d) => _onDate(d.data()['completedAt']))
+                        .where((d) => d.data()['status'] == 'completed' && _onDate(d.data()['completedAt']))
                         .toList();
                     docs.sort(
                       (a, b) => (b.data()['completedAt'] as Timestamp)

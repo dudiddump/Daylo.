@@ -32,7 +32,7 @@ RoundedRectangleBorder? dayloCherryCardShape(BuildContext context) {
   if (!_isCherry(context)) return null;
 
   return RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(20),
+    borderRadius: BorderRadius.circular(16),
     side: const BorderSide(color: _cherryRed, width: 1.4),
   );
 }

@@ -30,6 +30,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final UserService _userService = UserService();
   int _selectedIndex = 0;
+  final Set<int> _visitedTabs = {0};
   // DAYLO_THEME_SYNC
   String? _syncedTheme;
   void _syncTheme(Map<String, dynamic> profile) {
@@ -83,7 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void changeTab(int index) => setState(() => _selectedIndex = index);
+  void changeTab(int index) => setState(() {
+    _selectedIndex = index;
+    _visitedTabs.add(index);
+  });
 
   void openFriends({bool showPlans = false}) {
     Navigator.push(
@@ -202,7 +206,14 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
-                child: IndexedStack(index: _selectedIndex, children: pages),
+                child: IndexedStack(
+                  index: _selectedIndex,
+                  children: List<Widget>.generate(pages.length, (index) {
+                    return _visitedTabs.contains(index)
+                        ? TickerMode(enabled: index == _selectedIndex, child: pages[index])
+                        : const SizedBox.shrink();
+                  }),
+                ),
               ),
             ),
           ),

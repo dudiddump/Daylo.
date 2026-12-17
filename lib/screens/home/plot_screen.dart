@@ -38,7 +38,7 @@ class PlotScreen extends StatelessWidget {
         padding: EdgeInsets.all(padding),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: cardBorder(context),
         ),
         child: child,
@@ -83,7 +83,7 @@ class PlotScreen extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: colors.primary,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +133,7 @@ class PlotScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             child: LinearProgressIndicator(
               value: g.progress / 100,
               minHeight: 6,
@@ -251,7 +251,7 @@ class PlotScreen extends StatelessWidget {
   ) => Expanded(
     child: InkWell(
       onTap: action,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: surface(
         context,
         Column(
@@ -281,7 +281,7 @@ class PlotScreen extends StatelessWidget {
         : name.split(RegExp(r'\s+')).first;
     final g = stats;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

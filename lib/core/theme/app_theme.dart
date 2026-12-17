@@ -45,7 +45,7 @@ class AppTheme {
               color: textColor,
             ),
             headlineLarge: GoogleFonts.sora(
-              fontSize: 32,
+              fontSize: 28,
               fontWeight: FontWeight.w700,
               color: textColor,
             ),
@@ -55,7 +55,7 @@ class AppTheme {
               color: textColor,
             ),
             headlineSmall: GoogleFonts.sora(
-              fontSize: 22,
+              fontSize: 20,
               fontWeight: FontWeight.w600,
               color: textColor,
             ),
@@ -102,9 +102,9 @@ class AppTheme {
           backgroundColor: primary,
           foregroundColor: onPrimary,
           elevation: 0,
-          minimumSize: const Size(double.infinity, 54),
+          minimumSize: const Size(double.infinity, 48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
           textStyle: GoogleFonts.plusJakartaSans(
             fontWeight: FontWeight.w600,
@@ -117,10 +117,10 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: textColor,
-          minimumSize: const Size(double.infinity, 54),
+          minimumSize: const Size(double.infinity, 48),
           side: BorderSide(color: textColor, width: 1),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
           textStyle: GoogleFonts.plusJakartaSans(
             fontWeight: FontWeight.w500,
@@ -138,11 +138,11 @@ class AppTheme {
           vertical: 16,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: primary, width: 1.5),
         ),
       ),
