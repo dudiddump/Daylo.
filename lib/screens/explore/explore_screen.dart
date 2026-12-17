@@ -346,6 +346,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final activities = _matches;
     final placeChoices = _placeChoices(activities);
     final chosen = _selected(placeChoices);
+    final grouped = chosen == null ? false : activities.where((a) => dayloPlaceCategories[a.id] == dayloPlaceCategories[chosen.id]).length > 1;
     final query = _search.text.trim().toLowerCase();
     final ideas = activities
         .where(
@@ -466,7 +467,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                dayloPriceLabel(
+                grouped ? 'Choose your adventure after selecting a place.' : dayloPriceLabel(
                   chosen.id,
                   chosen.minCost,
                   chosen.maxCost,
@@ -476,7 +477,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   color: theme.colorScheme.primary,
                 ),
               ),
-              if (dayloPriceKind(chosen.id, chosen.minCost, chosen.maxCost) ==
+              if (!grouped && dayloPriceKind(chosen.id, chosen.minCost, chosen.maxCost) ==
                       DayloPriceKind.estimated &&
                   chosen.maxCost * _filters.multiplier > _filters.cap)
                 Text(

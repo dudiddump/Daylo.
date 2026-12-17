@@ -12,6 +12,7 @@ class PlotScreen extends StatelessWidget {
   final VoidCallback onExplore, onQuests, onFriends;
   final GameStats? stats;
   final bool statsError;
+  final bool dailyCompleted;
   const PlotScreen({
     super.key,
     required this.profile,
@@ -20,6 +21,7 @@ class PlotScreen extends StatelessWidget {
     required this.onFriends,
     this.stats,
     this.statsError = false,
+    this.dailyCompleted = false,
   });
   Border cardBorder(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -80,7 +82,7 @@ class PlotScreen extends StatelessWidget {
   Widget eraCard(BuildContext context, GameStats g) {
     final colors = Theme.of(context).colorScheme;
     final currentTheme = context.watch<ThemeProvider>().currentTheme;
-    final accent = currentTheme == DayloTheme.monochrome ? colors.onPrimary : colors.secondary;
+    final accent = currentTheme == DayloTheme.monochrome ? colors.onPrimary : currentTheme == DayloTheme.cherryCrush ? colors.secondaryContainer : colors.secondary;
     final dark = currentTheme == DayloTheme.afterHours;
     return Container(
       padding: const EdgeInsets.all(22),
@@ -223,28 +225,6 @@ class PlotScreen extends StatelessWidget {
         Icons.local_fire_department_outlined,
         g.longestStreak >= 3,
       ),
-      /* Additional milestones removed from dashboard.
-      achievement(
-        context,
-        'Memory Maker',
-        'Complete 10 Canon Events.',
-        Icons.camera_alt_outlined,
-        g.count >= 10,
-      ),
-      achievement(
-        context,
-        'Daily Devotee',
-        'Complete 5 DayDrops.',
-        Icons.auto_awesome,
-        g.dailyCount >= 5,
-      ),
-      achievement(
-        context,
-        'Main Character',
-        'Earn 500 LorePoints.',
-        Icons.emoji_events_outlined,
-        g.points >= 500,
-      ), */
     ],
   );
   Widget quick(
@@ -361,7 +341,7 @@ class PlotScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          PlotDayDrop(onOpen: onQuests),
+          PlotDayDrop(onOpen: onQuests, completed: dailyCompleted),
           const SizedBox(height: 28),
           Text("What's the plan?", style: typography.headlineSmall),
           const SizedBox(height: 14),

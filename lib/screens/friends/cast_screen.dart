@@ -162,35 +162,28 @@ class _CastScreenState extends State<CastScreen> {
         title: Text(name, style: Theme.of(context).textTheme.titleMedium),
         subtitle: Text('@$username'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Main Character'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundImage: photo,
-                  child: photo == null
-                      ? Text(initial, style: const TextStyle(fontSize: 28))
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                Text(name, style: Theme.of(ctx).textTheme.titleLarge),
-                Text('@$username'),
-                const SizedBox(height: 12),
-                const Text('Public profile · Private memories stay private.'),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Close'),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('The Cast')),
+            body: SafeArea(child: Center(child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Center(child: CircleAvatar(radius: 48, backgroundImage: photo,
+                    child: photo == null ? Text(initial, style: const TextStyle(fontSize: 32)) : null)),
+                  const SizedBox(height: 16),
+                  Text(name, textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium),
+                  Text('@$username', textAlign: TextAlign.center),
+                  const SizedBox(height: 24),
+                  const Text('Only information shared by this person is visible.',
+                    textAlign: TextAlign.center),
+                ],
               ),
-            ],
+            ))),
           ),
-        ),
+        )),
       );
     },
   );
@@ -269,12 +262,6 @@ class _CastScreenState extends State<CastScreen> {
             spacing: 8,
             runSpacing: 4,
             children: [
-              if (accepted)
-                TextButton.icon(
-                  onPressed: _busy ? null : () => createPlan(other(data)),
-                  icon: const Icon(Icons.event_outlined),
-                  label: const Text('Plan SharedLore'),
-                ),
               if (!accepted && incoming)
                 TextButton(
                   onPressed: _busy

@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../services/user_service.dart';
 import '../../services/gamification_service.dart';
+import '../../services/quest_service.dart';
 import '../profile/profile_screen.dart';
 import '../explore/explore_screen.dart';
 import '../quests/quests_screen.dart';
@@ -153,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onFriends: () => changeTab(2),
                 stats: stats,
                 statsError: completed.hasError,
+                dailyCompleted: completed.data?.docs.any((q) => q.id == 'daily_${QuestService().todayKey}') ?? false,
               );
             },
           ),

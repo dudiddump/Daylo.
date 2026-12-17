@@ -8,7 +8,8 @@ import '../footprint/footprint_screen.dart';
 
 class PlotDayDrop extends StatefulWidget {
   final VoidCallback onOpen;
-  const PlotDayDrop({super.key, required this.onOpen});
+  final bool completed;
+  const PlotDayDrop({super.key, required this.onOpen, this.completed = false});
   @override
   State<PlotDayDrop> createState() => _PlotDayDropState();
 }
@@ -52,7 +53,7 @@ class _PlotDayDropState extends State<PlotDayDrop> {
                 style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 6),
               Text(snapshot.hasError ? 'Unable to load DayDrop.' : accepted
-                ? 'Your accepted DayDrop is ready in Quests.'
+                ? (widget.completed ? 'Today is canon!' : 'Your accepted DayDrop is ready in Quests.')
                 : 'Discover something outside your routine.'),
               const SizedBox(height: 12),
               ElevatedButton(onPressed: widget.onOpen,

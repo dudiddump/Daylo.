@@ -112,8 +112,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(18),
+            color: selected && current != DayloTheme.monochrome ? colors.secondaryContainer : colors.surface,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: cherry
                   ? const Color(0xFFD84A73)
@@ -176,7 +176,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final pronouns = p['pronouns'];
     final generation = p['generation'];
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 18, 24, 32),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

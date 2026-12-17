@@ -25,8 +25,8 @@ class AppTheme {
           ).copyWith(
             primary: primary,
             secondary: secondary,
-            secondaryContainer: secondaryContainer ?? secondary.withValues(alpha: .16),
-            onSecondaryContainer: textColor,
+            secondaryContainer: secondaryContainer,
+            onSecondaryContainer: secondaryContainer == null ? null : textColor,
             surface: surface,
             onSurface: textColor,
             onPrimary: onPrimary,

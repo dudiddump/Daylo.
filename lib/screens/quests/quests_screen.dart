@@ -226,6 +226,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
   Widget buildDailyCard(Map<String, dynamic>? data, {required bool completed}) {
     final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? colors.onSurface : colors.onPrimary;
+    final hero = dark ? colors.surface : colors.primary;
 
     final accepted = data?['accepted'] == true;
 
@@ -239,9 +242,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
       padding: const EdgeInsets.all(22),
 
       decoration: BoxDecoration(
-        color: colors.primary,
-
-        borderRadius: BorderRadius.circular(24),
+        color: hero,
+        border: dark ? Border.all(color: colors.secondary.withValues(alpha: .65)) : null,
+        borderRadius: BorderRadius.circular(16),
       ),
 
       child: Column(
@@ -253,7 +256,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               Icon(
                 completed ? Icons.emoji_events_outlined : Icons.auto_awesome,
 
-                color: colors.onPrimary,
+                color: dark ? colors.secondary : ink,
                 size: 30,
               ),
 
@@ -264,7 +267,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                 style: GoogleFonts.spaceMono(
                   fontSize: 11,
-                  color: colors.onPrimary,
+                  color: ink,
                 ),
               ),
             ],
@@ -278,7 +281,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             style: GoogleFonts.sora(
               fontSize: 24,
               fontWeight: FontWeight.w700,
-              color: colors.onPrimary,
+              color: ink,
               height: 1.25,
             ),
           ),
@@ -292,7 +295,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 14,
               height: 1.6,
-              color: colors.onPrimary,
+              color: ink,
             ),
           ),
 
@@ -309,7 +312,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                   style: GoogleFonts.spaceMono(
                     fontSize: 12,
-                    color: colors.onPrimary,
+                    color: ink,
                   ),
                 ),
 
@@ -318,7 +321,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                   style: GoogleFonts.spaceMono(
                     fontSize: 12,
-                    color: colors.onPrimary,
+                    color: ink,
                   ),
                 ),
               ],
@@ -331,7 +334,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             Text(
               'Wallet Check',
               style: TextStyle(
-                color: colors.onPrimary,
+                color: ink,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -381,7 +384,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             ],
             Text(
               'Solo-friendly quests. Budget is fixed after reveal.',
-              style: TextStyle(color: colors.onPrimary, fontSize: 12),
+              style: TextStyle(color: ink, fontSize: 12),
             ),
             const SizedBox(height: 12),
           ] else if (data['budgetChoice'] != null) ...[
@@ -389,15 +392,15 @@ class _QuestsScreenState extends State<QuestsScreen> {
               data['budgetChoice'] == 'custom'
                   ? '${dayloMoney(data['budgetLow'] as num? ?? 0)}–${dayloMoney(data['budgetHigh'] as num? ?? 0)}'
                   : QuestService.budgetLabels[data['budgetChoice']] ?? 'Any Budget',
-              style: TextStyle(color: colors.onPrimary, fontSize: 12),
+              style: TextStyle(color: ink, fontSize: 12),
             ),
             const SizedBox(height: 12),
           ],
           // REVEAL / ACCEPT
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: colors.onPrimary,
-              foregroundColor: colors.primary,
+              backgroundColor: dark ? colors.primary : ink,
+              foregroundColor: dark ? colors.onPrimary : colors.primary,
             ),
 
             onPressed: _isLoading || accepted || completed
@@ -440,7 +443,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             const SizedBox(height: 10),
 
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: colors.onPrimary),
+              style: TextButton.styleFrom(foregroundColor: ink),
 
               onPressed: _isLoading || remaining == 0
                   ? null
@@ -467,7 +470,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
                 height: 1.5,
-                color: colors.onPrimary,
+                color: ink,
               ),
             ),
           ],
@@ -485,7 +488,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
                 height: 1.5,
-                color: colors.onPrimary,
+                color: ink,
               ),
             ),
           ],
@@ -494,7 +497,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 12),
 
-              child: LinearProgressIndicator(color: colors.onPrimary),
+              child: LinearProgressIndicator(color: ink),
             ),
         ],
       ),
@@ -601,7 +604,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
         decoration: BoxDecoration(
           color: colors.surface,
 
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
 
           border: dayloOutlinedCard(
             context,
@@ -884,7 +887,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
       decoration: BoxDecoration(
         color: colors.surface,
 
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: dayloCherryBorder(context),
       ),
 
@@ -958,7 +961,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
         }).length;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
 
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
