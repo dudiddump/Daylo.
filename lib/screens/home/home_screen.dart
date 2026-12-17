@@ -16,8 +16,6 @@ import '../profile/profile_screen.dart';
 import '../explore/explore_screen.dart';
 import '../quests/quests_screen.dart';
 import '../vault/lore_vault_screen.dart';
-import '../friends/cast_screen.dart';
-import '../recap/day_recap_screen.dart';
 import 'plot_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -89,13 +87,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _visitedTabs.add(index);
   });
 
-  void openFriends({bool showPlans = false}) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => CastScreen(showPlans: showPlans)),
-    );
-  }
-
   Widget buildAvatar(Map<String, dynamic> profile) {
     final colors = Theme.of(context).colorScheme;
     final name = (profile['fullName'] ?? profile['username'] ?? 'Daylo')
@@ -159,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 profile: profile,
                 onExplore: () => changeTab(1),
                 onQuests: () => changeTab(2),
-                onFriends: () => openFriends(showPlans: true),
+                onFriends: () => changeTab(2),
                 stats: stats,
                 statsError: completed.hasError,
               );
@@ -188,13 +179,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             actions: [
-              IconButton(
-                tooltip: 'DayRecap',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const DayRecapScreen()),
-                ),
-                icon: const Icon(Icons.calendar_today_outlined),
-              ),
               const FriendRequestButton(),
               Padding(
                 padding: const EdgeInsets.only(left: 4, right: 18),

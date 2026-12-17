@@ -12,6 +12,7 @@ class AppTheme {
     required Color textColor,
     required Color onPrimary,
     Brightness brightness = Brightness.light,
+    Color? secondaryContainer,
   }) {
     final base = ThemeData(
       useMaterial3: true,
@@ -24,6 +25,8 @@ class AppTheme {
           ).copyWith(
             primary: primary,
             secondary: secondary,
+            secondaryContainer: secondaryContainer ?? secondary.withValues(alpha: .16),
+            onSecondaryContainer: textColor,
             surface: surface,
             onSurface: textColor,
             onPrimary: onPrimary,
@@ -162,9 +165,10 @@ class AppTheme {
   // CHERRY CRUSH
   static ThemeData get cherryCrush => buildTheme(
     background: AppColors.cherryCream,
-    surface: AppColors.cherryCream,
+    surface: const Color(0xFFFFF7FA),
     primary: AppColors.cherryBerry,
-    secondary: AppColors.cherryBlush,
+    secondary: AppColors.cherryRed,
+    secondaryContainer: AppColors.cherryBlush,
     textColor: AppColors.cherryBerry,
     onPrimary: Colors.white,
   );
@@ -175,6 +179,7 @@ class AppTheme {
     surface: AppColors.neonNavy,
     primary: AppColors.neonBlue,
     secondary: AppColors.neonRed,
+    secondaryContainer: const Color(0xFF35131F),
     textColor: AppColors.neonWhite,
     onPrimary: AppColors.neonBlack,
     brightness: Brightness.dark,

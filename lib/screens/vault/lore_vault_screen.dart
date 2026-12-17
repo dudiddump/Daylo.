@@ -1,4 +1,5 @@
 import '../shared/replace_canon_photo_button.dart';
+import '../recap/day_recap_screen.dart';
 
 import 'dart:typed_data';
 
@@ -283,6 +284,12 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DayRecapScreen())),
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: const Text('DayRecap · See & share your day'),
             ),
             const SizedBox(height: 24),
             Text('LoreCards', style: theme.textTheme.headlineSmall),

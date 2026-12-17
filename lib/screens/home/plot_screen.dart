@@ -1,4 +1,4 @@
-import '../footprint/footprint_screen.dart';
+import 'plot_summary.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -50,7 +50,7 @@ class PlotScreen extends StatelessWidget {
         context,
         Column(
           children: [
-            Icon(icon, color: colors.primary, size: 24),
+            Icon(icon, color: icon == Icons.local_fire_department_outlined && context.watch<ThemeProvider>().currentTheme != DayloTheme.monochrome ? colors.secondary : colors.primary, size: 24),
             const SizedBox(height: 10),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -79,10 +79,14 @@ class PlotScreen extends StatelessWidget {
 
   Widget eraCard(BuildContext context, GameStats g) {
     final colors = Theme.of(context).colorScheme;
+    final currentTheme = context.watch<ThemeProvider>().currentTheme;
+    final accent = currentTheme == DayloTheme.monochrome ? colors.onPrimary : colors.secondary;
+    final dark = currentTheme == DayloTheme.afterHours;
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: colors.primary,
+        color: dark ? colors.surface : colors.primary,
+        border: dark ? Border.all(color: colors.primary.withValues(alpha: .35)) : null,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -95,11 +99,11 @@ class PlotScreen extends StatelessWidget {
                 style: GoogleFonts.spaceMono(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: colors.onPrimary,
+                  color: dark ? colors.onSurface : colors.onPrimary,
                 ),
               ),
               const Spacer(),
-              Icon(Icons.auto_awesome, color: colors.onPrimary),
+              Icon(Icons.auto_awesome, color: accent),
             ],
           ),
           const SizedBox(height: 14),
@@ -108,7 +112,7 @@ class PlotScreen extends StatelessWidget {
             style: GoogleFonts.sora(
               fontSize: 24,
               fontWeight: FontWeight.w700,
-              color: colors.onPrimary,
+              color: dark ? colors.onSurface : colors.onPrimary,
             ),
           ),
           const SizedBox(height: 18),
@@ -118,7 +122,7 @@ class PlotScreen extends StatelessWidget {
                 'LEVEL ${g.level.toString().padLeft(2, '0')}',
                 style: GoogleFonts.spaceMono(
                   fontSize: 11,
-                  color: colors.onPrimary,
+                  color: dark ? colors.onSurface : colors.onPrimary,
                 ),
               ),
               const Spacer(),
@@ -126,7 +130,7 @@ class PlotScreen extends StatelessWidget {
                 '${g.progress} / 100 LP',
                 style: GoogleFonts.spaceMono(
                   fontSize: 11,
-                  color: colors.onPrimary,
+                  color: dark ? colors.onSurface : colors.onPrimary,
                 ),
               ),
             ],
@@ -137,8 +141,8 @@ class PlotScreen extends StatelessWidget {
             child: LinearProgressIndicator(
               value: g.progress / 100,
               minHeight: 6,
-              color: colors.onPrimary,
-              backgroundColor: colors.onPrimary.withValues(alpha: 0.2),
+              color: accent,
+              backgroundColor: (dark ? colors.onSurface : colors.onPrimary).withValues(alpha: 0.2),
             ),
           ),
         ],
@@ -219,6 +223,7 @@ class PlotScreen extends StatelessWidget {
         Icons.local_fire_department_outlined,
         g.longestStreak >= 3,
       ),
+      /* Additional milestones removed from dashboard.
       achievement(
         context,
         'Memory Maker',
@@ -239,7 +244,7 @@ class PlotScreen extends StatelessWidget {
         'Earn 500 LorePoints.',
         Icons.emoji_events_outlined,
         g.points >= 500,
-      ),
+      ), */
     ],
   );
   Widget quick(
@@ -356,37 +361,7 @@ class PlotScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          surface(
-            context,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Icon(
-                    Icons.explore_outlined,
-                    size: 32,
-                    color: colors.primary,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'A little adventure awaits.',
-                  style: typography.headlineSmall,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Discover something new outside your usual routine.',
-                  style: typography.bodyMedium,
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton(
-                  onPressed: onQuests,
-                  child: const Text('Explore my quests'),
-                ),
-              ],
-            ),
-          ),
+          PlotDayDrop(onOpen: onQuests),
           const SizedBox(height: 28),
           Text("What's the plan?", style: typography.headlineSmall),
           const SizedBox(height: 14),
@@ -422,15 +397,8 @@ class PlotScreen extends StatelessWidget {
             achievements(context, g),
           ],
           const SizedBox(height: 20),
-          // DAYLO_FOOTPRINT
-          const SizedBox(height: 18),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const FootprintScreen())),
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('The Footprint'),
-          ),
+          const PlotFootprint(),
+          const SizedBox(height: 16),
           Text(
             'Less scrolling. More living.',
             textAlign: TextAlign.center,

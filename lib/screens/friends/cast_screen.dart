@@ -676,21 +676,6 @@ class _CastScreenState extends State<CastScreen> {
                     style: Theme.of(context).textTheme.headlineLarge,
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('The Cast'),
-                        selected: !_showPlans,
-                        onSelected: (_) => setState(() => _showPlans = false),
-                      ),
-                      ChoiceChip(
-                        label: const Text('SharedLore'),
-                        selected: _showPlans,
-                        onSelected: (_) => setState(() => _showPlans = true),
-                      ),
-                    ],
-                  ),
                   if (_busy) const LinearProgressIndicator(),
                   const SizedBox(height: 20),
                   StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(

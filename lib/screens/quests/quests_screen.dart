@@ -13,6 +13,8 @@ import '../../services/quest_service.dart';
 import 'complete_quest_screen.dart';
 import 'mini_drop_card.dart';
 import 'upcoming_shared_lore.dart';
+import '../friends/cast_screen.dart';
+import '../friends/group_lore_screen.dart';
 
 class QuestsScreen extends StatefulWidget {
   final Map<String, dynamic> profile;
@@ -1137,15 +1139,30 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
               const SizedBox(height: 20),
 
-              if (_questFilter != 'completed')
-                UpcomingSharedLore(savedQuestIds: quests.map((q) => q.id).toSet()),
+
               // QUEST LIST
               if (questSnapshot.hasError)
                 const Text('Gagal memuat quests.')
               else if (!questSnapshot.hasData)
                 const Center(child: CircularProgressIndicator())
               else
-                buildQuestList(quests),
+                buildQuestList(quests.where((q) => q.data()['source'] != 'sharedLore').toList()),
+              const SizedBox(height: 28),
+              Row(children: [
+                Expanded(child: Text('SharedLore', style: typography.headlineSmall)),
+                IconButton(tooltip: 'Create SharedLore',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CastScreen(showPlans: true))),
+                  icon: const Icon(Icons.add)),
+              ]),
+              Text('Make plans, then make them canon.', style: typography.bodySmall),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CastScreen(showPlans: true))), icon: const Icon(Icons.people_outline), label: const Text('Duo · Plans & invites')),
+                OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupLoreScreen())), icon: const Icon(Icons.group_outlined), label: const Text('Group · Plans & invites')),
+              ]),
+              const SizedBox(height: 12),
+              UpcomingSharedLore(savedQuestIds: quests.map((q) => q.id).toSet()),
+              for (final q in quests.where((q) => q.data()['source'] == 'sharedLore')) buildQuestCard(q),
 
               const SizedBox(height: 16),
 
