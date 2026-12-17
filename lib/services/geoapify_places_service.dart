@@ -23,6 +23,14 @@ const dayloPlaceCategories = <String, String>{
   'food_02': 'catering.restaurant,catering.food_court,catering.fast_food',
   'food_03': 'catering.cafe,catering.restaurant',
   'art_01': 'entertainment.museum',
+  'art_02': 'entertainment.culture.gallery',
+  'sports_01': 'sport.sports_hall,sport.sports_centre',
+  'sports_02': 'sport.track,leisure.park',
+  'sports_03': 'sport.sports_hall,sport.sports_centre',
+  'wellness_02': 'service.beauty.spa,leisure.spa',
+  'shopping_01': 'commercial.second_hand',
+  'shopping_03': 'commercial.marketplace',
+  'social_03': 'activity.community_center,activity.events_venue',
   'art_03': 'entertainment.culture.theatre',
   'wellness_01': 'leisure.park',
   'wellness_03': 'leisure.park',
@@ -57,6 +65,7 @@ class GeoapifyPlacesService {
   Future<List<DayloPlace>> search({
     required String activityId,
     required String area,
+    int offset = 0,
   }) async {
     if (geoapifyKey.isEmpty) {
       throw StateError(
@@ -67,13 +76,14 @@ class GeoapifyPlacesService {
     if (category == null) return [];
     final (lon, lat) =
         dayloAreaCenters[area] ?? dayloAreaCenters['All Jakarta']!;
-    final radius = area == 'All Jakarta' ? 8000 : 3000;
+    final radius = area == 'All Jakarta' ? 12000 : 5000;
     final uri = Uri.https('api.geoapify.com', '/v2/places', {
       'categories': category,
       'conditions': 'named',
       'filter': 'circle:$lon,$lat,$radius',
       'bias': 'proximity:$lon,$lat',
-      'limit': '20',
+      'limit': '40',
+      'offset': '$offset',
       'lang': 'id',
       'apiKey': geoapifyKey,
     });

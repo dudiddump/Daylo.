@@ -151,6 +151,50 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return result;
   }
 
+  String _placeLabel(Activity a) {
+    final kind = dayloPlaceCategories[a.id];
+    return switch (kind) {
+      'leisure.park' => '🌳 Parks & gardens',
+      'education.library' => '📚 Libraries',
+      'sport.sports_hall,sport.sports_centre' => '🏸 Sports venues',
+      _ => a.displayTitle,
+    };
+  }
+
+  List<Activity> _placeChoices(List<Activity> activities) {
+    final byCategory = <String, Activity>{};
+    for (final a in activities) {
+      final category = dayloPlaceCategories[a.id];
+      if (category == null) continue;
+      byCategory.putIfAbsent(category, () => a);
+    }
+    return byCategory.values.toList();
+  }
+
+  Future<void> _choosePlace(Activity activity, DayloPlace place, List<Activity> activities) async {
+    final category = dayloPlaceCategories[activity.id];
+    final choices = activities.where((a) => dayloPlaceCategories[a.id] == category).toList();
+    if (choices.length < 2) {
+      _openActivity(activity, place: place);
+      return;
+    }
+    final selected = await showModalBottomSheet<Activity>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Choose your adventure', style: Theme.of(ctx).textTheme.titleLarge),
+          for (final a in choices)
+            ListTile(title: Text(a.displayTitle), subtitle: Text(a.priceLabel),
+              onTap: () => Navigator.pop(ctx, a)),
+        ],
+      ),
+    );
+    if (mounted && selected != null) _openActivity(selected, place: place);
+  }
+
   Activity? _selected(List<Activity> items) {
     for (final a in items) {
       if (a.id == _activityId) {
@@ -300,7 +344,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final activities = _matches;
-    final chosen = _selected(activities);
+    final placeChoices = _placeChoices(activities);
+    final chosen = _selected(placeChoices);
     final query = _search.text.trim().toLowerCase();
     final ideas = activities
         .where(
@@ -393,22 +438,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (_showPlaces) ...[
             if (chosen == null)
               const _EmptyState(
-                message: 'No activities match your filters. Try a different budget or vibe.',
+                message: 'No mapped places for these filters. Try Adventures for more ideas and Google Maps search.',
               )
             else ...[
-              Text('What are we doing?', style: theme.textTheme.titleMedium),
+              Text('Find a place', style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 key: ValueKey(chosen.id),
                 initialValue: chosen.id,
                 isExpanded: true,
                 decoration: const InputDecoration(isDense: true),
-                items: activities
+                items: placeChoices
                     .map(
                       (a) => DropdownMenuItem(
                         value: a.id,
                         child: Text(
-                          a.displayTitle,
+                          _placeLabel(a),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -445,7 +490,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 mapsQuery: chosen.mapsQuery,
                 autoSearch: true,
                 searchText: query,
-                onChoose: (place) => _openActivity(chosen, place: place),
+                onChoose: (place) => _choosePlace(chosen, place, activities),
               ),
             ],
           ] else ...[

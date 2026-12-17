@@ -1,6 +1,8 @@
 import '../../core/constants/activity_presentation.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
@@ -113,6 +115,33 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
     ),
   );
 
+  Future<void> _shareRecap(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs, int points) async {
+    final date = MaterialLocalizations.of(context).formatFullDate(_date);
+    final text = [
+      'DAYLO. · DayRecap',
+      date,
+      '${docs.length} quests · +$points LorePoints',
+      '',
+      for (final doc in docs) dayloDataTitle(doc.data()),
+      '',
+      'Stop scrolling. Go strolling.',
+    ].join('\n');
+    final box = context.findRenderObject();
+    final origin = box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size : null;
+    try {
+      await SharePlus.instance.share(ShareParams(
+        text: text, title: 'My DayRecap',
+        sharePositionOrigin: origin,
+      ));
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('DayRecap copied. Paste it into your preferred app.')),
+      );
+    }
+  }
+
   String _source(dynamic value) => switch (value) {
     'miniDrop' => 'MiniDrop',
     'dayDrop' => 'DayDrop',
@@ -212,6 +241,9 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(onPressed: docs.isEmpty ? null : () => _shareRecap(docs, stats.points),
+                          icon: const Icon(Icons.share_outlined), label: const Text('Share DayRecap')),
                         const SizedBox(height: 24),
                         Text(
                           'What you did',

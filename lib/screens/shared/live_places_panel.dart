@@ -33,6 +33,10 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
   String? _error;
   List<DayloPlace> _places = [];
   int _request = 0;
+  int _nextOffset = 0;
+  bool _hasMore = false;
+  static const _pageSize = 40;
+  static const _maxResults = 120;
   bool get _exact => dayloIsCoordinates(widget.mapsQuery);
   bool get _supported =>
       dayloPlaceCategories.containsKey(widget.activityId) && !_exact;
@@ -67,6 +71,8 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
       _loading = false;
       _searched = false;
       _places = [];
+      _nextOffset = 0;
+      _hasMore = false;
       _error = null;
     });
     if (widget.autoSearch && _supported) {
@@ -85,19 +91,23 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
     super.dispose();
   }
 
-  Future<void> _search({bool refresh = false}) async {
+  Future<void> _search({bool refresh = false, bool more = false}) async {
     if (!_supported || _loading) {
       return;
     }
     final request = ++_request;
     final area = dayloMapsArea.value;
     final cacheKey = '${dayloPlaceCategories[widget.activityId]}:$area';
+    final offset = more ? _nextOffset : 0;
+    if (more && (!_hasMore || offset >= _maxResults)) return;
     final cached = _cache[cacheKey];
-    if (!refresh &&
+    if (!more && !refresh &&
         cached != null &&
         DateTime.now().difference(cached.time) < const Duration(minutes: 5)) {
       setState(() {
         _places = cached.items;
+        _nextOffset = _pageSize;
+        _hasMore = cached.items.length >= _pageSize;
         _searched = true;
         _error = null;
       });
@@ -106,23 +116,30 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
     setState(() {
       _loading = true;
       _error = null;
-      _places = [];
-      _searched = false;
+      if (!more) {
+        _places = [];
+        _searched = false;
+        _nextOffset = 0;
+        _hasMore = false;
+      }
     });
     try {
       final result = await GeoapifyPlacesService().search(
         activityId: widget.activityId,
         area: area,
+        offset: offset,
       );
-      if (_cache.length >= 24) {
-        _cache.remove(_cache.keys.first);
+      if (!more) {
+        if (_cache.length >= 24) _cache.remove(_cache.keys.first);
+        _cache[cacheKey] = _CachedPlaces(result);
       }
-      _cache[cacheKey] = _CachedPlaces(result);
       if (!mounted || request != _request) {
         return;
       }
       setState(() {
-        _places = result;
+        _places = more ? {for (final p in [..._places, ...result]) p.id: p}.values.toList() : result;
+        _nextOffset = offset + _pageSize;
+        _hasMore = result.length >= _pageSize && _nextOffset < _maxResults;
         _searched = true;
       });
     } catch (_) {
@@ -294,6 +311,12 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               ),
               const Divider(height: 1),
             ],
+            if (_searched && _hasMore)
+              OutlinedButton.icon(
+                onPressed: _loading ? null : () => _search(more: true),
+                icon: const Icon(Icons.add),
+                label: const Text('Load more places'),
+              ),
             if (_searched)
               Wrap(
                 spacing: 8,
