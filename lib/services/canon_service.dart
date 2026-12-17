@@ -131,6 +131,12 @@ class CanonService {
           'people': (quest['people'] as num?)?.toInt() ?? 1,
 
           'location': location.trim(),
+          if (location.trim().isNotEmpty &&
+              location.trim() == quest['plannedLocation'] &&
+              (quest['plannedPlaceId']?.toString() ?? '').isNotEmpty) ...{
+            'placeId': quest['plannedPlaceId'],
+            'placeMapsQuery': quest['mapsQuery'],
+          },
 
           'story': story.trim(),
 

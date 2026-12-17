@@ -28,7 +28,7 @@ const _categories = <String, String>{
 const _budgets = <String, String>{
   'any': 'Any budget',
   'free': 'Free',
-  'student': 'Student · Rp1K–100K',
+  'student': 'Student · Rp1–100K',
   'little': 'Little treat · Rp100–500K',
   'main': 'Main character · Rp500K+',
   'custom': 'Custom budget',
@@ -190,7 +190,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   void _openActivity(Activity activity, {DayloPlace? place}) {
     dayloMapsArea.value = _filters.area;
-    // Existing quest schema: retain the chosen venue in description and exact coordinates in mapsQuery.
+    // Keep the selected venue name and ID in addition to the map coordinates.
     final selected = place == null
         ? activity
         : Activity(
@@ -208,7 +208,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
-            ActivityDetailScreen(activity: selected, people: _filters.people),
+            ActivityDetailScreen(
+              activity: selected,
+              people: _filters.people,
+              plannedLocation: place?.name,
+              plannedPlaceId: place?.id,
+            ),
       ),
     );
   }

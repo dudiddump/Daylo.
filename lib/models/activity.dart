@@ -37,4 +37,8 @@ class Activity {
   String get emoji => dayloEmoji(id);
   String get displayTitle => '$emoji $title';
   String get priceLabel => dayloPriceLabel(id, minCost, maxCost);
+
+  String totalPriceLabel(int people) => dayloPriceLabel(
+    id, minCost, maxCost, multiplier: people,
+  ).replaceFirst(' / person', ' total');
 }

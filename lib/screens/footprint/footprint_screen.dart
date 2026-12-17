@@ -150,7 +150,9 @@ class _FootprintScreenState extends State<FootprintScreen> {
         missing++;
         continue;
       }
-      (groups[_normal(location)] ??= []).add(data);
+      final id = data['placeId']?.toString().trim() ?? '';
+      final key = id.isEmpty ? 'name:${_normal(location)}' : 'id:$id';
+      (groups[key] ??= []).add(data);
     }
     final total = docs.length - missing;
     return Column(
@@ -165,7 +167,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
         ),
         const SizedBox(height: 10),
         Text(
-          'Counts are based on saved LoreCards with a location. Same typed place name counts once. Deleting or editing a memory changes these totals. $missing memories have no location.',
+          'Counts are based on saved LoreCards with a location. Places selected from Explore use their place ID. Manually entered names are grouped by name. Deleting or editing a memory changes these totals. $missing memories have no location.',
         ),
         const SizedBox(height: 20),
         Text(
@@ -198,13 +200,13 @@ class _FootprintScreenState extends State<FootprintScreen> {
                     children: [
                       TextButton.icon(
                         onPressed: () =>
-                            _maps(group.first['location'].toString()),
+                            _maps((group.first['placeMapsQuery'] ?? group.first['location']).toString()),
                         icon: const Icon(Icons.map_outlined),
                         label: const Text('Open Maps'),
                       ),
                       TextButton.icon(
                         onPressed: () => _maps(
-                          group.first['location'].toString(),
+                          (group.first['placeMapsQuery'] ?? group.first['location']).toString(),
                           directions: true,
                         ),
                         icon: const Icon(Icons.directions_outlined),

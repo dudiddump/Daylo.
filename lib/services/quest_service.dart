@@ -175,6 +175,8 @@ class QuestService {
     Activity activity, {
     required int people,
     Map<String, String> selectedFriends = const {},
+    String? plannedLocation,
+    String? plannedPlaceId,
   }) async {
     if (selectedFriends.length > people - 1 ||
         selectedFriends.containsKey(uid)) {
@@ -188,6 +190,10 @@ class QuestService {
       'source': 'outside',
       'status': 'active',
       'people': people,
+      if (plannedLocation != null && plannedLocation.trim().isNotEmpty)
+        'plannedLocation': String.fromCharCodes(plannedLocation.trim().runes.take(50)),
+      if (plannedPlaceId != null && plannedPlaceId.isNotEmpty)
+        'plannedPlaceId': plannedPlaceId,
       if (selectedFriends.isNotEmpty)
         'plannedFriends': Map<String, String>.of(selectedFriends),
       'createdAt': FieldValue.serverTimestamp(),

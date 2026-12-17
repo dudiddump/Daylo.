@@ -15,11 +15,15 @@ import '../../services/quest_service.dart';
 class ActivityDetailScreen extends StatefulWidget {
   final Activity activity;
   final int people;
+  final String? plannedLocation;
+  final String? plannedPlaceId;
 
   const ActivityDetailScreen({
     super.key,
     required this.activity,
     required this.people,
+    this.plannedLocation,
+    this.plannedPlaceId,
   });
 
   @override
@@ -73,6 +77,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         activity,
         people: people,
         selectedFriends: _dayloSelectedFriends,
+        plannedLocation: widget.plannedLocation,
+        plannedPlaceId: widget.plannedPlaceId,
       );
 
       if (!mounted) return;
@@ -122,18 +128,16 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
                 children: [
                   Container(
-                    height: 180,
+                    height: 104,
 
                     decoration: BoxDecoration(
-                      color: colors.primary,
+                      color: colors.primary.withValues(alpha: 0.10),
 
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(16),
                     ),
 
-                    child: Icon(
-                      Icons.explore_outlined,
-                      size: 80,
-                      color: colors.onPrimary,
+                    child: Center(
+                      child: Text(activity.emoji, style: const TextStyle(fontSize: 48)),
                     ),
                   ),
 
@@ -151,7 +155,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
                   const SizedBox(height: 10),
 
-                  Text(activity.displayTitle, style: typography.headlineLarge),
+                  Text(activity.title, style: typography.headlineLarge),
 
                   const SizedBox(height: 16),
 
@@ -197,10 +201,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                               '($people ${people == 1 ? "person" : "people"})',
                             ),
 
-                            subtitle: Text(
-                              '${activity.formatPrice(activity.minCost * people)} - '
-                              '${activity.formatPrice(activity.maxCost * people)}',
-                            ),
+                            subtitle: Text(activity.totalPriceLabel(people)),
                           ),
                         ],
                       ),

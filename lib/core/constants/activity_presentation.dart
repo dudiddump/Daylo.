@@ -178,7 +178,7 @@ bool dayloMatchesBudget(
         id,
         minimum,
         maximum,
-        1000,
+        1,
         100000,
         multiplier: multiplier,
       );

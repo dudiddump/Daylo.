@@ -43,6 +43,10 @@ class VaultService {
       if (!snapshot.exists) throw StateError('Memory not found.');
       transaction.update(ref, {
         'location': location.trim(),
+        if (location.trim() != snapshot.data()?['location']) ...{
+          'placeId': FieldValue.delete(),
+          'placeMapsQuery': FieldValue.delete(),
+        },
         'story': story.trim(),
         'mood': mood,
         'updatedAt': FieldValue.serverTimestamp(),
