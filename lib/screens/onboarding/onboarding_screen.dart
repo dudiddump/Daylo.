@@ -866,7 +866,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           palette: const [
             Color(0xFF08090D),
             Color(0xFF00BFFF),
-            Color(0xFFFF1744),
+            Color(0xFFA78BFA),
             Color(0xFF101626),
             Color(0xFFEAFBFF),
           ],
@@ -1250,3 +1250,4 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 }
+

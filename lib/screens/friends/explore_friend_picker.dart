@@ -22,7 +22,7 @@ class ExploreFriendPicker extends StatefulWidget {
 class _ExploreFriendPickerState extends State<ExploreFriendPicker> {
   final _social = SocialService();
   late final _friends = _social.watchFriends();
-  final _profiles = <String, Stream<DocumentSnapshot<Map<String, dynamic>>>>{};
+  final _profiles = <String, Stream<Map<String, dynamic>?>>{};
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -86,13 +86,13 @@ class _ExploreFriendPickerState extends State<ExploreFriendPicker> {
     final id =
         (link['sender'] == _social.uid ? link['receiver'] : link['sender'])
             .toString();
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<Map<String, dynamic>?>(
       stream: _profiles.putIfAbsent(id, () => _social.watchPerson(id)),
       builder: (context, snapshot) {
         if (snapshot.hasError || !snapshot.hasData) {
           return const SizedBox.shrink();
         }
-        final profile = snapshot.data!.data();
+        final profile = snapshot.data;
         if (profile == null) {
           return const SizedBox.shrink();
         }
@@ -120,3 +120,4 @@ class _ExploreFriendPickerState extends State<ExploreFriendPicker> {
     );
   }
 }
+

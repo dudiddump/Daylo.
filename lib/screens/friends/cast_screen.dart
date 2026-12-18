@@ -19,7 +19,9 @@ class CastScreen extends StatefulWidget {
     this.showPlans = false,
     this.initialFriend,
     this.initialTitle,
+    this.viewPlanId,
   });
+  final String? viewPlanId;
   final String? initialFriend;
   final String? initialTitle;
   final bool showPlans;
@@ -33,7 +35,7 @@ class _CastScreenState extends State<CastScreen> {
   late final _me = _service.watchMe();
   late final _friends = _service.watchFriends();
   late final _plans = _service.watchPlans();
-  final _profiles = <String, Stream<DocumentSnapshot<Map<String, dynamic>>>>{};
+  final _profiles = <String, Stream<Map<String, dynamic>?>>{};
   final _questStreams =
       <String, Stream<DocumentSnapshot<Map<String, dynamic>>>>{};
   List<SocialDoc> _results = [];
@@ -135,12 +137,12 @@ class _CastScreenState extends State<CastScreen> {
           .toString();
   Widget person(
     String id,
-  ) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+  ) => StreamBuilder<Map<String, dynamic>?>(
     stream: _profiles.putIfAbsent(id, () => _service.watchPerson(id)),
     builder: (context, snap) {
-      final data = snap.data?.data();
+      final data = snap.data;
       if (data == null) {
-        return const Text('Private profile');
+        return Text(snap.connectionState == ConnectionState.waiting ? 'Loading cast member…' : 'Profile not synced yet');
       }
       final username = data['username']?.toString() ?? '';
       final name = data['name']?.toString() ?? username;
@@ -178,7 +180,23 @@ class _CastScreenState extends State<CastScreen> {
                     style: Theme.of(context).textTheme.headlineMedium),
                   Text('@$username', textAlign: TextAlign.center),
                   const SizedBox(height: 24),
-                  const Text('Only information shared by this person is visible.',
+                  Row(children: [
+                    Expanded(child: panel(Column(children: [
+                      Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(height: 8),
+                      Text(data['level']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
+                      const Text('Level'),
+                    ]))),
+                    const SizedBox(width: 10),
+                    Expanded(child: panel(Column(children: [
+                      Icon(Icons.emoji_events_outlined, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(height: 8),
+                      Text(data['canonCount']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
+                      const Text('Canon Events'),
+                    ]))),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(data['discoverable'] == true ? 'Discoverable profile' : 'Hidden from search',
                     textAlign: TextAlign.center),
                 ],
               ),
@@ -315,7 +333,7 @@ class _CastScreenState extends State<CastScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Your name, username and profile picture thumbnail are visible to signed-in DAYLO users when discoverable. Your memories and account details stay private.',
+                'Discoverable lets people find you by username and see your thumbnail. People who already know your profile ID can still see your name, username and progress. Your memories stay private.',
               ),
               const SizedBox(height: 8),
               ElevatedButton(
@@ -610,6 +628,27 @@ class _CastScreenState extends State<CastScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.viewPlanId != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('SharedLore details')),
+        body: SafeArea(child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _plans,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return const Center(child: Text('Could not load plan.'));
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+              final matches = snapshot.data!.docs.where((doc) => doc.id == widget.viewPlanId);
+              if (matches.isEmpty) return const Center(child: Text('Plan unavailable.'));
+              return ListView(padding: const EdgeInsets.all(20), children: [
+                if (_busy) const LinearProgressIndicator(),
+                sharedCard(matches.first),
+              ]);
+            },
+          ),
+        ))),
+      );
+    }
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Daylo.')),

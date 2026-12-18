@@ -116,6 +116,7 @@ class AccountDeletionService {
     await profile.update({'deletionPending': true});
     progress('Hiding public profile and cancelling unfinished plans...');
     await _db.collection('publicProfiles').doc(uid).delete();
+    await _db.collection('castIdentities').doc(uid).delete();
     await _cancelPlans(uid, 'sharedPlans', group: false);
     await _cancelPlans(uid, 'groupPlans', group: true);
     final links = _db
@@ -151,3 +152,4 @@ class AccountDeletionService {
     await user.delete();
   }
 }
+

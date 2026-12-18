@@ -181,10 +181,11 @@ class AppTheme {
     background: AppColors.neonBlack,
     surface: AppColors.neonNavy,
     primary: AppColors.neonBlue,
-    secondary: AppColors.neonRed,
-    secondaryContainer: const Color(0xFF35131F),
+    secondary: AppColors.neonViolet,
+    secondaryContainer: const Color(0xFF25203D),
     textColor: AppColors.neonWhite,
     onPrimary: AppColors.neonBlack,
     brightness: Brightness.dark,
   );
 }
+

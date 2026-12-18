@@ -258,6 +258,8 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
               ),
               child: Row(
                 children: [
+                  Icon(Icons.auto_awesome, color: colors.onPrimary, size: 26),
+                  const SizedBox(width: 12),
                   Flexible(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -284,7 +286,6 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
                       ),
                     ),
                   ),
-                  Icon(Icons.auto_awesome, color: colors.onPrimary, size: 22),
                 ],
               ),
             ),

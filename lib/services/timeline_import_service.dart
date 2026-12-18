@@ -24,7 +24,9 @@ class TimelineImportService {
   static Future<Map<String, int>?> pick() async {
     final file = await openFile(
       acceptedTypeGroups: [
-        const XTypeGroup(label: 'Timeline JSON', extensions: ['json']),
+        const XTypeGroup(label: 'Timeline JSON', extensions: ['json'],
+          mimeTypes: ['application/json', 'text/plain'],
+          uniformTypeIdentifiers: ['public.json']),
       ],
     );
     if (file == null) {
@@ -44,7 +46,12 @@ class TimelineImportService {
     if (bytes.length > _maxBytes) {
       throw const FormatException('Choose a JSON export smaller than 25 MB.');
     }
-    final decoded = jsonDecode(utf8.decode(bytes).replaceFirst(RegExp(r'^\uFEFF'), ''));
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(bytes).replaceFirst(RegExp(r'^\uFEFF'), ''));
+    } on FormatException {
+      throw const FormatException('This file is not valid UTF-8 JSON.');
+    }
     final List<dynamic> entries;
     if (decoded is List) {
       entries = decoded;
@@ -97,8 +104,13 @@ class TimelineImportService {
 
   static Future<void> save(String uid, Map<String, int> summary) async {
     final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(key(uid), jsonEncode(summary))) {
-      throw StateError('Could not save summary.');
+    final encoded = jsonEncode(summary);
+    await prefs.setString(key(uid), encoded);
+    // Verify the persisted browser/device value, rather than relying on
+    // plugin-specific bool return semantics.
+    await prefs.reload();
+    if (prefs.getString(key(uid)) != encoded) {
+      throw StateError('Could not save summary to device storage.');
     }
   }
 
@@ -109,3 +121,4 @@ class TimelineImportService {
     }
   }
 }
+

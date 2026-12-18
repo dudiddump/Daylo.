@@ -10,7 +10,9 @@ class GroupLoreScreen extends StatefulWidget {
     super.key,
     this.initialFriends = const [],
     this.initialTitle = '',
+    this.viewPlanId,
   });
+  final String? viewPlanId;
   final List<String> initialFriends;
   final String initialTitle;
   @override
@@ -22,7 +24,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
   final _social = SocialService();
   late final _links = _social.watchFriends();
   late final _plans = _group.watchPlans();
-  final _profiles = <String, Stream<DocumentSnapshot<Map<String, dynamic>>>>{};
+  final _profiles = <String, Stream<Map<String, dynamic>?>>{};
   final _quests = <String, Stream<DocumentSnapshot<Map<String, dynamic>>>>{};
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(text: widget.initialTitle);
@@ -100,15 +102,15 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
   String dateLabel(DateTime date) =>
       '${date.day}/${date.month}/${date.year} ${TimeOfDay.fromDateTime(date).format(context)}';
   Widget name(String id) =>
-      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      StreamBuilder<Map<String, dynamic>?>(
         stream: _profiles.putIfAbsent(id, () => _social.watchPerson(id)),
         builder: (context, s) {
-          final p = s.data?.data();
+          final p = s.data;
           return Text(
             id == _group.uid
                 ? 'You'
                 : p == null
-                ? 'Cast member (private or unavailable)'
+                ? 'Cast member (profile not synced)'
                 : '${p['name']} · @${p['username']}',
           );
         },
@@ -388,7 +390,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Group SharedLore')),
+    appBar: AppBar(title: Text(widget.viewPlanId == null ? 'Group SharedLore' : 'Group plan details')),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -396,6 +398,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              if (widget.viewPlanId == null) ...[
               Text(
                 'Better together.',
                 style: Theme.of(context).textTheme.headlineLarge,
@@ -419,6 +422,8 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
+              ],
+              if (widget.viewPlanId != null && _busy) const LinearProgressIndicator(),
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: _plans,
                 builder: (context, s) {
@@ -430,13 +435,13 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                   if (!s.hasData) {
                     return const LinearProgressIndicator();
                   }
-                  final docs = s.data!.docs.toList()
+                  final docs = s.data!.docs.where((doc) => widget.viewPlanId == null || doc.id == widget.viewPlanId).toList()
                     ..sort(
                       (a, b) => (b.data()['scheduledAt'] as Timestamp)
                           .compareTo(a.data()['scheduledAt'] as Timestamp),
                     );
                   if (docs.isEmpty) {
-                    return const Text('No group plans yet.');
+                    return Text(widget.viewPlanId == null ? 'No group plans yet.' : 'Plan unavailable.');
                   }
                   return Column(children: docs.map(plan).toList());
                 },

@@ -64,6 +64,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<Uint8List?> _avatarFuture;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _completedStream;
   Timer? _clock;
+  String? _identityKey;
+  Future<void> _identityWrites = Future.value();
   int _day = GameStats.dayNumber(DateTime.now());
 
   @override
@@ -84,6 +86,24 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _clock?.cancel();
     super.dispose();
+  }
+
+  void _syncIdentity(Map<String, dynamic> profile, GameStats stats) {
+    final key = '${profile['username']}|${profile['fullName']}|${stats.level}|${stats.count}';
+    if (_identityKey == key) return;
+    _identityKey = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _identityKey != key) return;
+      _identityWrites = _identityWrites.then((_) async {
+        if (!mounted || _identityKey != key) return;
+        try {
+          await SocialService().syncCastIdentity(profile, stats);
+        } catch (e) {
+          if (_identityKey == key) _identityKey = null;
+          debugPrint('Cast identity sync: ${e.runtimeType}');
+        }
+      });
+    });
   }
 
   Future<void> _syncPublicProfile() async {
@@ -212,6 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       completed.data!.docs.map((doc) => doc.data()),
                       DateTime.now(),
                     );
+              if (stats != null) _syncIdentity(profile, stats);
               return PlotScreen(
                 profile: profile,
                 onExplore: () => changeTab(1),

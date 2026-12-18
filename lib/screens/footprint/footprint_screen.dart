@@ -48,6 +48,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
       return;
     }
     setState(() => _busy = true);
+    var saving = false;
     try {
       final result = await TimelineImportService.pick();
       if (result == null ||
@@ -79,14 +80,19 @@ class _FootprintScreenState extends State<FootprintScreen> {
           FirebaseAuth.instance.currentUser?.uid != _uid) {
         return;
       }
+      saving = true;
       await TimelineImportService.save(_uid, result);
       if (mounted) {
-        setState(() => _timeline = TimelineImportService.read(_uid));
+        setState(() => _timeline = Future.value(result));
+        _message('Timeline summary saved on this device.');
       }
     } on FormatException catch (e) {
       _message(e.message);
-    } catch (_) {
-      _message('Could not import this file. Choose a readable semantic Timeline JSON export and try again.');
+    } catch (e) {
+      debugPrint('Timeline ${saving ? "save" : "read"} failed: ${e.runtimeType}');
+      _message(saving
+          ? 'JSON read successfully, but device storage failed. Your previous summary is kept if available.'
+          : 'Could not open the selected JSON. Check the file and try again.');
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -279,7 +285,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
                           return const Text('No imported summary.');
                         }
                         return Text(
-                          '${data['visits']} visit records · ${data['places']} unique place IDs · ${data['unidentified']} records without place ID',
+                          'Saved on this device\n${data['visits']} visit records · ${data['places']} unique place IDs · ${data['unidentified']} records without place ID',
                         );
                       },
                     ),
@@ -304,3 +310,4 @@ class _FootprintScreenState extends State<FootprintScreen> {
     ),
   );
 }
+

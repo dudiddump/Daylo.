@@ -279,7 +279,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           themeCard(DayloTheme.afterHours, 'After Hours', const [
             Color(0xFF08090D),
             Color(0xFF00BFFF),
-            Color(0xFFFF1744),
+            Color(0xFFA78BFA),
           ]),
           const SizedBox(height: 24),
           OutlinedButton.icon(
@@ -313,3 +313,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 }
+

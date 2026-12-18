@@ -57,13 +57,13 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
         Text(group ? 'Group plans' : 'Duo plans',
           style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        for (final doc in docs) _tile(doc.data(), group),
+        for (final doc in docs) _tile(doc.id, doc.data(), group),
         const SizedBox(height: 16),
       ],
     );
   }
 
-  Widget _tile(Map<String, dynamic> plan, bool group) {
+  Widget _tile(String id, Map<String, dynamic> plan, bool group) {
     final stamp = plan['scheduledAt'];
     final date = stamp is Timestamp ? stamp.toDate().toLocal() : null;
     final locked = date == null || DateTime.now().isBefore(date);
@@ -92,7 +92,7 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
             Text(pending ? 'Waiting for acceptance' : locked ? 'Upcoming · Canon locked' : confirmed ? 'Ready to claim quest' : 'Confirm attendance with your friends first.'),
             TextButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => group ? const GroupLoreScreen() : const CastScreen(showPlans: true),
+                builder: (_) => group ? GroupLoreScreen(viewPlanId: id) : CastScreen(showPlans: true, viewPlanId: id),
               )),
               icon: const Icon(Icons.event_outlined),
               label: const Text('View SharedLore plan'),

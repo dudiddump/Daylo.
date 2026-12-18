@@ -32,6 +32,7 @@ class LivePlacesPanel extends StatefulWidget {
 class _LivePlacesPanelState extends State<LivePlacesPanel> {
   static final _cache = <String, _CachedPlaces>{};
   late final _visits = CanonService().watchCanonEvents();
+  final _resultsScroll = ScrollController();
   bool _loading = false, _searched = false;
   String? _error;
   List<DayloPlace> _places = [];
@@ -91,6 +92,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
   void dispose() {
     _request++;
     dayloMapsArea.removeListener(_reset);
+    _resultsScroll.dispose();
     super.dispose();
   }
 
@@ -262,8 +264,29 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                   'No matching places in the loaded results. Load more or try a different area.',
                 ),
               ),
-            for (final p in results) ...[
-              ListTile(
+            if (results.isNotEmpty)
+              Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: .12)),
+                ),
+                child: SizedBox(
+                  height: (results.length * 122.0).clamp(100.0,
+                      (MediaQuery.sizeOf(context).height * .38).clamp(180.0, 300.0)).toDouble(),
+                  child: Scrollbar(
+                    controller: _resultsScroll,
+                    thumbVisibility: results.length > 2,
+                    child: ListView.separated(
+                      controller: _resultsScroll,
+                      primary: false,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      itemCount: results.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final p = results[index];
+                        return ListTile(
                 contentPadding: const EdgeInsets.symmetric(vertical: 5),
                 leading: Container(
                   width: 46,
@@ -330,15 +353,20 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                   onPressed: () => _open(p.mapsUri),
                   icon: const Icon(Icons.map_outlined, size: 20),
                 ),
+              );
+                      },
+                    ),
+                  ),
+                ),
               ),
-              const Divider(height: 1),
-            ],
-            if (_searched && _hasMore)
+            if (_searched && _hasMore) ...[
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _loading ? null : () => _search(more: true),
                 icon: const Icon(Icons.add),
                 label: const Text('Load more places'),
               ),
+            ],
             if (_searched)
               Wrap(
                 spacing: 8,

@@ -18,7 +18,8 @@ class AppColors {
   // After Hours
   static const neonBlack = Color(0xFF08090D);
   static const neonBlue = Color(0xFF00BFFF);
-  static const neonRed = Color(0xFFFF4564);
+  static const neonViolet = Color(0xFFA78BFA);
   static const neonNavy = Color(0xFF111827);
   static const neonWhite = Color(0xFFEAFBFF);
 }
+

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'user_service.dart';
+import 'gamification_service.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -20,8 +22,70 @@ class SocialService {
 
   Stream<DocumentSnapshot<Map<String, dynamic>>> watchMe() =>
       profiles.doc(uid).snapshots();
-  Stream<DocumentSnapshot<Map<String, dynamic>>> watchPerson(String id) =>
-      profiles.doc(id).snapshots();
+  CollectionReference<Map<String, dynamic>> get identities =>
+      _db.collection('castIdentities');
+
+  // Public discovery and minimal identity have separate lifecycles. A
+  // hidden profile still has a name and progress for known cast members.
+  Stream<Map<String, dynamic>?> watchPerson(String id) {
+    return Stream<Map<String, dynamic>?>.multi((controller) {
+      Map<String, dynamic>? basic, visible;
+      var basicReady = false, visibleReady = false;
+      void emit() {
+        if (!basicReady || !visibleReady) return;
+        if (basic == null && visible == null) {
+          controller.add(null);
+          return;
+        }
+        controller.add({
+          ...?visible,
+          ...?basic,
+          'discoverable': visible != null,
+        });
+      }
+      final publicSub = profiles.doc(id).snapshots().listen((doc) {
+        visible = doc.data();
+        visibleReady = true;
+        emit();
+      }, onError: (Object _) {
+        visible = null;
+        visibleReady = true;
+        emit();
+      });
+      final identitySub = identities.doc(id).snapshots().listen((doc) {
+        basic = doc.data();
+        basicReady = true;
+        emit();
+      }, onError: (Object _) {
+        basic = null;
+        basicReady = true;
+        emit();
+      });
+      controller.onCancel = () async {
+        await publicSub.cancel();
+        await identitySub.cancel();
+      };
+    }, isBroadcast: true);
+  }
+
+  Future<void> syncCastIdentity(Map<String, dynamic> profile, GameStats stats) async {
+    final username = profile['username']?.toString().trim() ?? '';
+    final name = (profile['fullName'] ?? username).toString().trim();
+    if (username.isEmpty || username.length > 80 || name.isEmpty || name.length > 80) return;
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+    final fields = <String, dynamic>{
+      'username': username,
+      'name': name,
+      'level': stats.level,
+      'canonCount': stats.count,
+    };
+    final ref = identities.doc(uid);
+    await _db.runTransaction((tx) async {
+      final current = (await tx.get(ref)).data();
+      if (current != null && fields.entries.every((e) => current[e.key] == e.value)) return;
+      tx.set(ref, {...fields, 'updatedAt': FieldValue.serverTimestamp()});
+    });
+  }
   Stream<QuerySnapshot<Map<String, dynamic>>> watchFriends() =>
       links.where('members', arrayContains: uid).snapshots();
   Stream<QuerySnapshot<Map<String, dynamic>>> watchPlans() =>

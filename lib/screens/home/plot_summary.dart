@@ -5,6 +5,7 @@ import '../../services/quest_service.dart';
 import '../../services/canon_service.dart';
 import '../../core/constants/activity_presentation.dart';
 import '../footprint/footprint_screen.dart';
+import '../../core/theme/cherry_outline.dart';
 
 class PlotDayDrop extends StatefulWidget {
   final VoidCallback onOpen;
@@ -114,6 +115,9 @@ class _PlotFootprintState extends State<PlotFootprint> {
         final ready = snapshot.hasData && !snapshot.hasError;
         return Card(
           margin: EdgeInsets.zero,
+          color: theme.colorScheme.surface,
+          shape: dayloCherryCardShape(context),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FootprintScreen())),
             child: Padding(

@@ -1,0 +1,367 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    function questPath(userId, questId) {
+      return /databases/$(database)/documents/users/$(userId)/quests/$(questId);
+    }
+    function canonPath(userId, canonId) {
+      return /databases/$(database)/documents/users/$(userId)/canonEvents/$(canonId);
+    }
+    function validMemoryFields(data) {
+      return data.location is string && data.location.size() <= 100
+        && data.story is string && data.story.size() <= 500
+        && (data.mood == null || data.mood in ['exhausted', 'neutral', 'good', 'excited', 'amazing']);
+    }
+    // Optional map metadata must be stored as a pair.
+    function validPlaceFields(d) {
+      return !d.keys().hasAny(['placeId', 'placeMapsQuery'])
+        || (d.keys().hasAll(['placeId', 'placeMapsQuery'])
+          && d.location is string && d.location.size() > 0
+          && d.placeId is string && d.placeId.size() > 0 && d.placeId.size() <= 512
+          && d.placeMapsQuery is string && d.placeMapsQuery.size() <= 128
+          && d.placeMapsQuery.matches('^-?[0-9]{1,3}([.][0-9]+)?([eE][+-]?[0-9]+)?,-?[0-9]{1,3}([.][0-9]+)?([eE][+-]?[0-9]+)?$'));
+    }
+    function validPlaceEdit(old, next) {
+      return (next.location == old.location
+          && !next.diff(old).affectedKeys().hasAny(['placeId', 'placeMapsQuery']))
+        || (next.location != old.location
+          && !next.keys().hasAny(['placeId', 'placeMapsQuery']));
+    }
+    function signedIn() { return request.auth != null; }
+    function userPath(id) { return /databases/$(database)/documents/users/$(id); }
+    function activeAccount(id) {
+      return exists(userPath(id)) && get(userPath(id)).data.get('deletionPending', false) == false;
+    }
+    function deleting(id) {
+      return isOwner(id) && exists(userPath(id)) && get(userPath(id)).data.get('deletionPending', false) == true;
+    }
+    function groupPath(id) { return /databases/$(database)/documents/groupPlans/$(id); }
+    function dailyPath(id, dateId) { return /databases/$(database)/documents/users/$(id)/dailyQuests/$(dateId); }
+    function pairOf(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function acceptedFriend(a,b) {
+      return b is string && a != b && activeAccount(b)
+        && exists(friendshipPath(pairOf(a,b)))
+        && get(friendshipPath(pairOf(a,b))).data.status == 'accepted'
+        && get(friendshipPath(pairOf(a,b))).data.members.hasAll([a,b]);
+    }
+    function profilePath(id) { return /databases/$(database)/documents/publicProfiles/$(id); }
+    function friendshipPath(id) { return /databases/$(database)/documents/friendships/$(id); }
+    function planPath(id) { return /databases/$(database)/documents/sharedPlans/$(id); }
+    function validPair(d) {
+      return d.sender is string && d.receiver is string && d.sender != d.receiver
+        && d.members is list && d.members.size() == 2
+        && d.members.hasAll([d.sender, d.receiver]);
+    }
+    function pairKey(d) {
+      return d.sender < d.receiver ? d.sender + '_' + d.receiver : d.receiver + '_' + d.sender;
+    }
+    function publicFields(id, d) {
+      return d.keys().hasAll(['username','usernameLower','name','updatedAt'])
+        && d.keys().hasOnly(['username','usernameLower','name','updatedAt','avatarBase64'])
+        && (!d.keys().hasAny(['avatarBase64']) || (d.avatarBase64 is string && d.avatarBase64.size() > 0 && d.avatarBase64.size() <= 60000))
+        && d.username is string && d.username.size() > 0 && d.username.size() <= 80
+        && d.username == get(/databases/$(database)/documents/users/$(id)).data.username
+        && d.usernameLower == d.username.lower()
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.updatedAt == request.time;
+    }
+    // Minimal identity accessible only by direct document ID to signed-in
+    // users. Hidden profiles cannot be discovered via collection queries.
+    function validCastIdentity(id, d) {
+      return d.keys().hasAll(['username','name','level','canonCount','updatedAt'])
+        && d.keys().hasOnly(['username','name','level','canonCount','updatedAt'])
+        && d.username is string && d.username.size() > 0 && d.username.size() <= 80
+        && d.username == get(userPath(id)).data.username
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.level is int && d.level >= 1 && d.level <= 10000000
+        && d.canonCount is int && d.canonCount >= 0 && d.canonCount <= 10000000
+        && d.updatedAt == request.time;
+    }
+    match /castIdentities/{id} {
+      allow get: if signedIn() && activeAccount(id);
+      allow list: if false;
+      allow create, update: if isOwner(id) && activeAccount(id)
+        && validCastIdentity(id, request.resource.data);
+      allow delete: if isOwner(id);
+    }
+    match /publicProfiles/{id} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 20;
+      allow create, update: if isOwner(id) && activeAccount(id) && publicFields(id, request.resource.data);
+      allow delete: if isOwner(id);
+    }
+    match /friendships/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && activeAccount(request.auth.uid)
+        && activeAccount(request.resource.data.receiver)
+        && request.resource.data.keys().hasAll(['members','sender','receiver','status','createdAt','updatedAt'])
+        && request.resource.data.keys().hasOnly(['members','sender','receiver','status','createdAt','updatedAt'])
+        && validPair(request.resource.data) && id == pairKey(request.resource.data)
+        && request.resource.data.sender == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && exists(profilePath(request.auth.uid)) && exists(profilePath(request.resource.data.receiver))
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn() && activeAccount(request.auth.uid) && activeAccount(resource.data.sender) && request.auth.uid == resource.data.receiver
+        && resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid in resource.data.members;
+    }
+    function validPlan(d) {
+      return d.keys().hasAll(['members','sender','receiver','friendshipId','title','location','description','scheduledAt','status','senderDone','receiverDone','createdAt','updatedAt'])
+        && d.keys().hasOnly(['members','sender','receiver','friendshipId','title','location','description','scheduledAt','status','senderDone','receiverDone','createdAt','updatedAt'])
+        && validPair(d) && d.friendshipId == pairKey(d)
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.location is string && d.location.size() <= 100
+        && d.description is string && d.description.size() <= 300
+        && d.scheduledAt is timestamp && d.scheduledAt > request.time
+        && d.status == 'pending' && d.senderDone == false && d.receiverDone == false
+        && d.createdAt == request.time && d.updatedAt == request.time
+        && exists(friendshipPath(d.friendshipId))
+        && get(friendshipPath(d.friendshipId)).data.status == 'accepted'
+        && get(friendshipPath(d.friendshipId)).data.members.hasAll(d.members);
+    }
+    match /sharedPlans/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && activeAccount(request.auth.uid) && activeAccount(request.resource.data.receiver) && request.resource.data.sender == request.auth.uid
+        && !id.matches('g_.*') && validPlan(request.resource.data);
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && request.resource.data.updatedAt == request.time && (
+          (activeAccount(request.auth.uid) && resource.data.status == 'pending' && request.auth.uid == resource.data.receiver
+            && request.resource.data.status == 'accepted'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']))
+          || (resource.data.status in ['pending','accepted']
+            && !(resource.data.senderDone == true && resource.data.receiverDone == true)
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']))
+          || (activeAccount(request.auth.uid) && resource.data.status == 'accepted' && request.time >= resource.data.scheduledAt && (
+            (request.auth.uid == resource.data.sender && resource.data.senderDone == false
+              && request.resource.data.senderDone == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['senderDone','updatedAt']))
+            || (request.auth.uid == resource.data.receiver && resource.data.receiverDone == false
+              && request.resource.data.receiverDone == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receiverDone','updatedAt']))
+          ))
+        );
+      allow delete: if false;
+    }
+    function validGroup(d) {
+      return d.keys().hasAll(['members','organizer','accepted','done','title','location','description','scheduledAt','status','createdAt','updatedAt'])
+        && d.keys().hasOnly(['members','organizer','accepted','done','title','location','description','scheduledAt','status','createdAt','updatedAt'])
+        && d.organizer == request.auth.uid && d.members is list
+        && d.members.size() >= 3 && d.members.size() <= 4
+        && d.members.toSet().size() == d.members.size() && d.members[0] == request.auth.uid
+        && d.accepted == [request.auth.uid] && d.done == []
+        && acceptedFriend(d.organizer,d.members[1]) && acceptedFriend(d.organizer,d.members[2])
+        && (d.members.size() == 3 || acceptedFriend(d.organizer,d.members[3]))
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.location is string && d.location.size() <= 100
+        && d.description is string && d.description.size() <= 300
+        && d.scheduledAt is timestamp && d.scheduledAt > request.time
+        && d.status == 'open' && d.createdAt == request.time && d.updatedAt == request.time;
+    }
+    function appendSelf(old, next) {
+      return next is list && !(request.auth.uid in old)
+        && next.size() == old.size() + 1 && next.toSet().size() == next.size()
+        && next.hasAll(old) && request.auth.uid in next;
+    }
+    match /groupPlans/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && activeAccount(request.auth.uid) && id.matches('g_[A-Za-z0-9]+') && validGroup(request.resource.data);
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && resource.data.status == 'open' && request.resource.data.updatedAt == request.time && (
+          (activeAccount(request.auth.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted','updatedAt'])
+            && appendSelf(resource.data.accepted,request.resource.data.accepted))
+          || (activeAccount(request.auth.uid) && resource.data.accepted.hasAll(resource.data.members)
+            && request.time >= resource.data.scheduledAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done','updatedAt'])
+            && appendSelf(resource.data.done,request.resource.data.done))
+          || (!resource.data.done.hasAll(resource.data.members) && request.resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']))
+        );
+      allow delete: if false;
+    }
+    function validGroupQuest(userId,questId,d) {
+      return d.keys().hasAll(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt'])
+        && d.keys().hasOnly(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt','scheduledAt'])
+        && d.source == 'sharedLore' && d.sharedPlanId is string && d.sharedPlanId.matches('g_[A-Za-z0-9]+')
+        && questId == 'shared_' + d.sharedPlanId && d.status == 'active' && d.category == 'social' && d.createdAt == request.time
+        && exists(groupPath(d.sharedPlanId)) && userId in get(groupPath(d.sharedPlanId)).data.members
+        && get(groupPath(d.sharedPlanId)).data.status == 'open'
+        && get(groupPath(d.sharedPlanId)).data.accepted.hasAll(get(groupPath(d.sharedPlanId)).data.members)
+        && get(groupPath(d.sharedPlanId)).data.done.hasAll(get(groupPath(d.sharedPlanId)).data.members)
+        && d.people == get(groupPath(d.sharedPlanId)).data.members.size()
+        && d.title == get(groupPath(d.sharedPlanId)).data.title
+        && d.description == get(groupPath(d.sharedPlanId)).data.description
+        && d.plannedLocation == get(groupPath(d.sharedPlanId)).data.location
+        && request.time >= get(groupPath(d.sharedPlanId)).data.scheduledAt
+        && (!d.keys().hasAny(['scheduledAt'])
+          || (d.scheduledAt is timestamp
+            && d.scheduledAt == get(groupPath(d.sharedPlanId)).data.scheduledAt));
+    }
+    function validDailyClaim(userId,questId,d) {
+      return d.source == 'dayDrop' && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && questId == 'daily_' + d.date && d.status == 'active' && d.createdAt == request.time
+        && !d.keys().hasAny(['canonId','completedAt'])
+        && exists(dailyPath(userId,d.date)) && get(dailyPath(userId,d.date)).data.accepted == false
+        && getAfter(dailyPath(userId,d.date)).data.accepted == true
+        && d.activityId == get(dailyPath(userId,d.date)).data.activityId
+        && d.title == get(dailyPath(userId,d.date)).data.title
+        && d.description == get(dailyPath(userId,d.date)).data.description
+        && d.category == get(dailyPath(userId,d.date)).data.category;
+    }
+    function validSharedQuest(userId, questId, d) {
+      return d.keys().hasAll(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt'])
+        && d.keys().hasOnly(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt','scheduledAt'])
+        && d.source == 'sharedLore' && d.sharedPlanId is string && !d.sharedPlanId.matches('g_.*')
+        && questId == 'shared_' + d.sharedPlanId && d.status == 'active'
+        && d.category == 'social' && d.people == 2 && d.createdAt == request.time
+        && exists(planPath(d.sharedPlanId))
+        && userId in get(planPath(d.sharedPlanId)).data.members
+        && get(planPath(d.sharedPlanId)).data.status == 'accepted'
+        && get(planPath(d.sharedPlanId)).data.senderDone == true
+        && get(planPath(d.sharedPlanId)).data.receiverDone == true
+        && d.title == get(planPath(d.sharedPlanId)).data.title
+        && d.description == get(planPath(d.sharedPlanId)).data.description
+        && d.plannedLocation == get(planPath(d.sharedPlanId)).data.location
+        && request.time >= get(planPath(d.sharedPlanId)).data.scheduledAt
+        && (!d.keys().hasAny(['scheduledAt'])
+          || (d.scheduledAt is timestamp
+            && d.scheduledAt == get(planPath(d.sharedPlanId)).data.scheduledAt));
+    }
+    function validMiniQuest(userId, questId, d) {
+      return d.keys().hasAll(['title','description','source','category','dailyDate','status','people','duration','minCost','maxCost','createdAt'])
+        && d.keys().hasOnly(['title','description','source','category','dailyDate','status','people','duration','minCost','maxCost','createdAt'])
+        && d.source == 'miniDrop' && d.dailyDate is string
+        && d.dailyDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && questId == 'mini_' + d.dailyDate
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.description is string && d.description.size() <= 300
+        && d.status == 'active' && d.category == 'photography'
+        && d.people == 1 && d.duration == '5 - 10 minutes'
+        && d.minCost == 0 && d.maxCost == 0 && d.createdAt == request.time
+        && exists(questPath(userId, 'daily_' + d.dailyDate))
+        && get(questPath(userId, 'daily_' + d.dailyDate)).data.source == 'dayDrop'
+        && get(questPath(userId, 'daily_' + d.dailyDate)).data.status == 'completed';
+    }
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && !request.resource.data.keys().hasAny(['deletionPending']);
+      allow update: if isOwner(userId) && (
+        (resource.data.get('deletionPending', false) == false && !request.resource.data.keys().hasAny(['deletionPending']))
+        || (request.resource.data.deletionPending == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletionPending']))
+        || (resource.data.get('deletionPending', false) == true && request.resource.data.deletionPending == true
+          && request.resource.data.onboardingCompleted == true && request.resource.data.keys().hasOnly(['deletionPending','onboardingCompleted']))
+      );
+      allow delete: if false;
+
+      match /quests/{questId} {
+        allow delete: if deleting(userId);
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && activeAccount(userId)
+          && request.resource.data.status == 'active'
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.source in ['personal', 'outside']
+          && !questId.matches('(mini_|daily_|shared_).*')
+          && !request.resource.data.keys().hasAny(['canonId', 'completedAt']);
+        allow create: if isOwner(userId) && activeAccount(userId) && validDailyClaim(userId,questId,request.resource.data);
+        allow create: if isOwner(userId) && activeAccount(userId) && validGroupQuest(userId,questId,request.resource.data);
+        allow create: if isOwner(userId) && activeAccount(userId) && validSharedQuest(userId, questId, request.resource.data);
+        allow create: if isOwner(userId) && activeAccount(userId) && validMiniQuest(userId, questId, request.resource.data);
+        allow update: if isOwner(userId) && activeAccount(userId)
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'completed'
+          && request.resource.data.canonId == questId
+          && request.resource.data.completedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'canonId', 'completedAt'])
+          && !exists(canonPath(userId, questId))
+          && existsAfter(canonPath(userId, questId))
+          && getAfter(canonPath(userId, questId)).data.questId == questId;
+        allow delete: if isOwner(userId)
+          && resource.data.status == 'active'
+          && !(resource.data.source in ['dayDrop', 'miniDrop']);
+      }
+
+      match /dailyQuests/{dateId} {
+        allow delete: if deleting(userId);
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && activeAccount(userId)
+          && request.resource.data.rerolls == 0
+          && request.resource.data.accepted == false
+          && request.resource.data.date == dateId && dateId.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+        allow update: if isOwner(userId) && activeAccount(userId)
+          && resource.data.accepted == false
+          && ((request.resource.data.rerolls == resource.data.rerolls + 1
+               && request.resource.data.rerolls <= 3
+               && request.resource.data.accepted == false
+               && request.resource.data.date == dateId
+               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activityId','title','description','category','minCost','maxCost','duration','mapsQuery','rerolls','seenActivityIds','updatedAt'])
+               && request.resource.data.updatedAt == request.time)
+              || (request.resource.data.rerolls == resource.data.rerolls
+               && request.resource.data.accepted == true
+               && request.resource.data.activityId == resource.data.activityId
+               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted','acceptedAt'])
+               && request.resource.data.acceptedAt == request.time
+               && !exists(questPath(userId,'daily_' + dateId))
+               && existsAfter(questPath(userId,'daily_' + dateId))
+               && getAfter(questPath(userId,'daily_' + dateId)).data.source == 'dayDrop'));
+        allow delete: if false;
+      }
+
+      match /canonEvents/{canonId} {
+        allow delete: if deleting(userId);
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && activeAccount(userId)
+          && request.resource.data.keys().hasAll([
+            'questId', 'title', 'description', 'source', 'category', 'people',
+            'location', 'story', 'mood', 'photoId', 'photoStorage', 'completedAt', 'createdAt'])
+          && request.resource.data.keys().hasOnly([
+            'questId', 'title', 'description', 'source', 'category', 'people',
+            'location', 'story', 'mood', 'photoId', 'photoStorage', 'completedAt', 'createdAt',
+            'placeId', 'placeMapsQuery'])
+          && validPlaceFields(request.resource.data)
+          && request.resource.data.questId == canonId
+          && request.resource.data.photoId is string
+          && request.resource.data.photoId.size() > 0
+          && request.resource.data.photoId.size() <= 100
+          && request.resource.data.photoStorage == 'local'
+          && validMemoryFields(request.resource.data)
+          && request.resource.data.description is string
+          && request.resource.data.category is string
+          && request.resource.data.people is int
+          && request.resource.data.people >= 1
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.completedAt == request.time
+          && exists(questPath(userId, canonId))
+          && get(questPath(userId, canonId)).data.status == 'active'
+          && get(questPath(userId, canonId)).data.title == request.resource.data.title
+          && get(questPath(userId, canonId)).data.source == request.resource.data.source
+          && getAfter(questPath(userId, canonId)).data.status == 'completed'
+          && getAfter(questPath(userId, canonId)).data.canonId == canonId;
+
+        // LoreCard edits: only personal memory fields may change.
+        allow update: if isOwner(userId) && activeAccount(userId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['location', 'story', 'mood', 'photoId', 'updatedAt', 'placeId', 'placeMapsQuery'])
+          && validPlaceEdit(resource.data, request.resource.data)
+          && validPlaceFields(request.resource.data)
+          && request.resource.data.photoId is string
+          && request.resource.data.photoId.size() > 0
+          && request.resource.data.photoId.size() <= 100
+          && validMemoryFields(request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+
+        // Deleting a memory never reopens the completed quest.
+        allow delete: if isOwner(userId)
+          && resource.data.questId == canonId
+          && get(questPath(userId, canonId)).data.status == 'completed'
+          && get(questPath(userId, canonId)).data.canonId == canonId;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

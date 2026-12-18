@@ -297,7 +297,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                                 child: const Text('Refresh public profile'),
                               ),
                             const Text(
-                              'Hiding your profile does not remove existing friendships or shared plans. Birthday, gender, email and private memories are not published.',
+                              'Hiding removes you from search and hides your thumbnail. People who know your profile ID can still see your name, username, level and Canon Event count. Private account details and memories stay private.',
                             ),
                           ],
                         ),
