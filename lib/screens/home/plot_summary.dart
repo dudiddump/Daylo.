@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/quest_service.dart';
 import '../../services/canon_service.dart';
+import '../../services/timeline_import_service.dart';
 import '../../core/constants/activity_presentation.dart';
 import '../footprint/footprint_screen.dart';
 import '../../core/theme/cherry_outline.dart';
@@ -95,7 +96,20 @@ class PlotFootprint extends StatefulWidget {
 }
 
 class _PlotFootprintState extends State<PlotFootprint> {
-  late final _events = CanonService().watchCanonEvents();
+  late final _canon = CanonService();
+  late final _uid = _canon.uid;
+  late final _events = _canon.watchCanonEvents();
+  late Future<Map<String, int>?> _timeline = TimelineImportService.read(_uid);
+
+  Future<void> _openFootprint() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const FootprintScreen()),
+    );
+    if (mounted) {
+      setState(() => _timeline = TimelineImportService.read(_uid));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -107,7 +121,9 @@ class _PlotFootprintState extends State<PlotFootprint> {
         for (final doc in snapshot.data?.docs ?? <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
           final data = doc.data();
           final location = data['location']?.toString().trim() ?? '';
-          if (location.isEmpty) continue;
+          if (location.isEmpty) {
+            continue;
+          }
           visits++;
           final id = data['placeId']?.toString().trim() ?? '';
           groups.add(id.isEmpty ? 'name:${location.replaceAll(RegExp(r'\s+'), ' ').toLowerCase()}' : 'id:$id');
@@ -119,7 +135,7 @@ class _PlotFootprintState extends State<PlotFootprint> {
           shape: dayloCherryCardShape(context),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FootprintScreen())),
+            onTap: _openFootprint,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -129,11 +145,50 @@ class _PlotFootprintState extends State<PlotFootprint> {
                     Expanded(child: Text('The Footprint', style: theme.textTheme.titleLarge)),
                     const Icon(Icons.chevron_right),
                   ]),
-                  const SizedBox(height: 16),
-                  Row(children: [
-                    Expanded(child: _number(context, ready ? '${groups.length}' : '–', 'Places visited')),
-                    Expanded(child: _number(context, ready ? '$visits' : '–', 'Total visits')),
-                  ]),
+                  const SizedBox(height: 12),
+                  FutureBuilder<Map<String, int>?>(
+                    future: _timeline,
+                    builder: (context, timelineSnapshot) {
+                      final imported = timelineSnapshot.connectionState ==
+                                  ConnectionState.done &&
+                              !timelineSnapshot.hasError
+                          ? timelineSnapshot.data
+                          : null;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            imported == null ? 'DAYLO visits' : 'Google Maps Timeline',
+                            style: theme.textTheme.labelMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            Expanded(child: _number(
+                              context,
+                              imported != null
+                                  ? '${imported['places']}'
+                                  : (ready ? '${groups.length}' : '–'),
+                              'Places visited',
+                            )),
+                            Expanded(child: _number(
+                              context,
+                              imported != null
+                                  ? '${imported['visits']}'
+                                  : (ready ? '$visits' : '–'),
+                              'Total visits',
+                            )),
+                          ]),
+                          if (imported != null && ready) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'DAYLO · ${groups.length} places · $visits visits',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
                   const SizedBox(height: 10),
                   Text('See details · Import Timeline', style: theme.textTheme.bodySmall),
                 ],

@@ -20,7 +20,15 @@ class _FootprintScreenState extends State<FootprintScreen> {
       .orderBy('completedAt', descending: true)
       .snapshots();
   late Future<Map<String, int>?> _timeline = TimelineImportService.read(_uid);
+  final _scrollController = ScrollController();
   bool _busy = false;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   void _message(String message) {
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -84,7 +92,10 @@ class _FootprintScreenState extends State<FootprintScreen> {
       await TimelineImportService.save(_uid, result);
       if (mounted) {
         setState(() => _timeline = Future.value(result));
-        _message('Timeline summary saved on this device.');
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(0);
+        }
+        _message('Timeline imported. Your Footprint is updated.');
       }
     } on FormatException catch (e) {
       _message(e.message);
@@ -146,6 +157,45 @@ class _FootprintScreenState extends State<FootprintScreen> {
   );
   String _normal(String text) =>
       text.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+
+  Widget _importedVisits() => FutureBuilder<Map<String, int>?>(
+    future: _timeline,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Padding(
+          padding: EdgeInsets.only(bottom: 16),
+          child: LinearProgressIndicator(),
+        );
+      }
+      final data = snapshot.data;
+      if (snapshot.hasError || data == null) {
+        return const SizedBox.shrink();
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Google Maps Timeline',
+            style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _stat('Places visited', data['places']!, Icons.place_outlined),
+              const SizedBox(width: 10),
+              _stat('Total visits', data['visits']!, Icons.explore_outlined),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('Imported history · Saved on this device',
+            style: Theme.of(context).textTheme.bodySmall),
+          if ((data['unidentified'] ?? 0) > 0)
+            Text('${data['unidentified']} visits without a place ID',
+              style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 24),
+        ],
+      );
+    },
+  );
+
   Widget _visits(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     final groups = <String, List<Map<String, dynamic>>>{};
     var missing = 0;
@@ -164,6 +214,8 @@ class _FootprintScreenState extends State<FootprintScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text('DAYLO visits', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 10),
         Row(
           children: [
             _stat('Places visited', groups.length, Icons.place_outlined),
@@ -173,11 +225,12 @@ class _FootprintScreenState extends State<FootprintScreen> {
         ),
         const SizedBox(height: 10),
         Text(
-          'Counts are based on saved LoreCards with a location. Places selected from Explore use their place ID. Manually entered names are grouped by name. Deleting or editing a memory changes these totals. $missing memories have no location.',
+          'Visits from your LoreCards. These are kept separate from Google Maps to avoid counting the same visit twice. $missing memories have no location.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 20),
         Text(
-          'Recently visited',
+          'Recently visited on DAYLO',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 10),
@@ -236,6 +289,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
           child: ListView(
+            controller: _scrollController,
             padding: const EdgeInsets.all(24),
             children: [
               Text(
@@ -245,6 +299,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
               const SizedBox(height: 8),
               const Text('Every little adventure leaves a mark.'),
               const SizedBox(height: 24),
+              _importedVisits(),
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: _events,
                 builder: (context, snapshot) {
@@ -259,7 +314,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
               ),
               const SizedBox(height: 24),
               Text(
-                'Google Maps Timeline',
+                'Manage Timeline import',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
@@ -268,7 +323,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'Optional: import a semantic Timeline JSON export (up to 25 MB). Imported counts are separate from DAYLO visits and never earn LorePoints. No continuous location tracking.',
+                      'Import a semantic Timeline JSON export (up to 25 MB). Only the summary is saved on this device. No LorePoints or automatic location tracking.',
                     ),
                     const SizedBox(height: 10),
                     FutureBuilder<Map<String, int>?>(
@@ -284,9 +339,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
                         if (data == null) {
                           return const Text('No imported summary.');
                         }
-                        return Text(
-                          'Saved on this device\n${data['visits']} visit records · ${data['places']} unique place IDs · ${data['unidentified']} records without place ID',
-                        );
+                        return const Text('Timeline imported. Your stats are shown above.');
                       },
                     ),
                     const SizedBox(height: 10),
