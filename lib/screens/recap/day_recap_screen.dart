@@ -15,7 +15,8 @@ import '../../services/vault_service.dart';
 import '../vault/lore_vault_screen.dart';
 
 class DayRecapScreen extends StatefulWidget {
-  const DayRecapScreen({super.key});
+  final bool weekly;
+  const DayRecapScreen({super.key, this.weekly = false});
   @override
   State<DayRecapScreen> createState() => _DayRecapScreenState();
 }
@@ -23,7 +24,16 @@ class DayRecapScreen extends StatefulWidget {
 class _DayRecapScreenState extends State<DayRecapScreen> {
   late Stream<QuerySnapshot<Map<String, dynamic>>> _quests;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _memories;
-  DateTime _date = DateUtils.dateOnly(DateTime.now());
+  late DateTime _date = _periodStart(DateTime.now());
+  String get _title => widget.weekly ? 'Weekly Recap' : 'DayRecap';
+  DateTime _periodStart(DateTime value) => widget.weekly ? GameStats.weekStart(value) : DateUtils.dateOnly(value);
+  DateTime get _end => DateTime(_date.year, _date.month, _date.day + (widget.weekly ? 7 : 1));
+  String _periodLabel(BuildContext context) {
+    final local = MaterialLocalizations.of(context);
+    if (!widget.weekly) return local.formatMediumDate(_date);
+    final last = DateTime(_date.year, _date.month, _date.day + 6);
+    return '${local.formatMediumDate(_date)} – ${local.formatMediumDate(last)}';
+  }
 
   @override
   void initState() {
@@ -33,7 +43,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
 
   void _loadDate() {
     final start = Timestamp.fromDate(_date);
-    final end = Timestamp.fromDate(DateTime(_date.year, _date.month, _date.day + 1));
+    final end = Timestamp.fromDate(_end);
     _quests = QuestService().questsRef
         .where('completedAt', isGreaterThanOrEqualTo: start)
         .where('completedAt', isLessThan: end)
@@ -46,16 +56,18 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
   }
 
   void _selectDate(DateTime value) => setState(() {
-    _date = DateUtils.dateOnly(value);
+    _date = _periodStart(value);
     _loadDate();
   });
 
-  bool _onDate(dynamic stamp) =>
-      stamp is Timestamp &&
-      DateUtils.isSameDay(stamp.toDate().toLocal(), _date);
+  bool _onDate(dynamic stamp) {
+    if (stamp is! Timestamp) return false;
+    final date = stamp.toDate().toLocal();
+    return !date.isBefore(_date) && date.isBefore(_end) && !date.isAfter(DateTime.now());
+  }
 
   void _move(int days) {
-    final next = DateTime(_date.year, _date.month, _date.day + days);
+    final next = DateTime(_date.year, _date.month, _date.day + days * (widget.weekly ? 7 : 1));
     if (!next.isBefore(DateTime(2020)) &&
         !next.isAfter(DateUtils.dateOnly(DateTime.now()))) {
       _selectDate(next);
@@ -101,7 +113,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
           Text(
             '$value',
             style: GoogleFonts.spaceMono(
-              fontSize: 22,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -116,11 +128,12 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
   );
 
   Future<void> _shareRecap(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs, int points) async {
-    final date = MaterialLocalizations.of(context).formatFullDate(_date);
+    final date = _periodLabel(context);
     final text = [
-      'DAYLO. · DayRecap',
+      'DAYLO. · $_title',
       date,
       '${docs.length} quests · +$points LorePoints',
+      if (widget.weekly) '${docs.where((d) => d.data()["source"] == "sharedLore").length} shared quests',
       '',
       for (final doc in docs) dayloDataTitle(doc.data()),
       '',
@@ -131,13 +144,13 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
         ? box.localToGlobal(Offset.zero) & box.size : null;
     try {
       await SharePlus.instance.share(ShareParams(
-        text: text, title: 'My DayRecap',
+        text: text, title: 'My $_title',
         sharePositionOrigin: origin,
       ));
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('DayRecap copied. Paste it into your preferred app.')),
+        SnackBar(content: Text('$_title copied. Paste it into your preferred app.')),
       );
     }
   }
@@ -153,9 +166,9 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final today = DateUtils.isSameDay(_date, DateTime.now());
+    final today = DateUtils.isSameDay(_date, _periodStart(DateTime.now()));
     return Scaffold(
-      appBar: AppBar(title: const Text('DayRecap')),
+      appBar: AppBar(title: Text(_title)),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -171,9 +184,9 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Text('DayRecap.', style: theme.textTheme.headlineLarge),
+                Text('$_title.', style: theme.textTheme.headlineLarge),
                 const SizedBox(height: 8),
-                const Text('Look at all the things you did offline.'),
+                Text(widget.weekly ? 'Look back at the moments you made time for.' : 'Look at all the things you did offline.'),
                 const SizedBox(height: 24),
                 _card(
                   Row(
@@ -186,7 +199,8 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                         child: TextButton(
                           onPressed: _pickDate,
                           child: Text(
-                            '${today ? "Today · " : ""}${_date.day}/${_date.month}/${_date.year}',
+                            _periodLabel(context),
+                            textAlign: TextAlign.center,
                           ),
                         ),
                       ),
@@ -241,9 +255,17 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                             ),
                           ],
                         ),
+                        if (widget.weekly) ...[
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            _stat('Shared quests', docs.where((d) => d.data()['source'] == 'sharedLore').length, Icons.people_outline),
+                            const SizedBox(width: 8),
+                            _stat('Activity types', docs.map((d) => d.data()['activityId']?.toString() ?? '').where((id) => id.isNotEmpty).toSet().length, Icons.explore_outlined),
+                          ]),
+                        ],
                         const SizedBox(height: 12),
                         OutlinedButton.icon(onPressed: docs.isEmpty ? null : () => _shareRecap(docs, stats.points),
-                          icon: const Icon(Icons.share_outlined), label: const Text('Share DayRecap')),
+                          icon: const Icon(Icons.share_outlined), label: Text('Share $_title')),
                         const SizedBox(height: 24),
                         Text(
                           'What you did',
@@ -252,7 +274,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                         const SizedBox(height: 12),
                         if (docs.isEmpty)
                           _card(
-                            const Text('No completed quests for this day yet.'),
+                            Text(widget.weekly ? 'No completed quests for this week yet. Start when you’re ready.' : 'No completed quests for this day yet.'),
                           ),
                         ...docs.map(
                           (d) => Padding(
@@ -291,11 +313,28 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                         .toList();
                     if (docs.isEmpty) {
                       return _card(
-                        const Text('No saved memories for this day.'),
+                        Text(widget.weekly ? 'No saved memories for this week.' : 'No saved memories for this day.'),
                       );
                     }
+                    final places = <String>{};
+                    for (final doc in docs) {
+                      final data = doc.data();
+                      final name = data['location']?.toString().trim() ?? '';
+                      if (name.isEmpty) continue;
+                      final id = data['placeId']?.toString().trim() ?? '';
+                      places.add(id.isEmpty ? name.toLowerCase().replaceAll(RegExp(r'\s+'), ' ') : 'id:$id');
+                    }
                     return Column(
-                      children: docs.map((d) {
+                      children: [
+                        if (widget.weekly) ...[
+                          _card(Row(children: [
+                            Icon(Icons.place_outlined, color: theme.colorScheme.secondary),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text('${places.length} distinct saved places', style: theme.textTheme.titleMedium)),
+                          ])),
+                          const SizedBox(height: 12),
+                        ],
+                        ...docs.map((d) {
                         final data = d.data();
                         final mood =
                             VaultService.moods[data['mood']?.toString()];
@@ -355,7 +394,8 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                             ),
                           ),
                         );
-                      }).toList(),
+                      }),
+                      ],
                     );
                   },
                 ),

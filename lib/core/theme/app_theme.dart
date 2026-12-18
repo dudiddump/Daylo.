@@ -43,41 +43,44 @@ class AppTheme {
           )
           .copyWith(
             displayLarge: GoogleFonts.sora(
-              fontSize: 48,
+              fontSize: 40,
               fontWeight: FontWeight.w800,
               color: textColor,
             ),
             headlineLarge: GoogleFonts.sora(
-              fontSize: 28,
+              fontSize: 24,
               fontWeight: FontWeight.w700,
               color: textColor,
             ),
             headlineMedium: GoogleFonts.sora(
-              fontSize: 26,
+              fontSize: 22,
               fontWeight: FontWeight.w700,
               color: textColor,
             ),
             headlineSmall: GoogleFonts.sora(
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.w600,
               color: textColor,
             ),
             titleLarge: GoogleFonts.sora(
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.w600,
               color: textColor,
             ),
             titleMedium: GoogleFonts.sora(
-              fontSize: 16,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: textColor,
             ),
+            titleSmall: GoogleFonts.sora(fontSize: 13, fontWeight: FontWeight.w600, color: textColor),
+            labelLarge: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: textColor),
+            labelMedium: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: textColor),
             bodyLarge: GoogleFonts.plusJakartaSans(
-              fontSize: 16,
+              fontSize: 14,
               color: textColor,
             ),
             bodyMedium: GoogleFonts.plusJakartaSans(
-              fontSize: 14,
+              fontSize: 13,
               color: textColor,
             ),
             bodySmall: GoogleFonts.plusJakartaSans(
@@ -93,7 +96,7 @@ class AppTheme {
         elevation: 0,
         centerTitle: true,
         titleTextStyle: GoogleFonts.sora(
-          fontSize: 18,
+          fontSize: 16,
           fontWeight: FontWeight.w600,
           color: textColor,
         ),
@@ -111,7 +114,7 @@ class AppTheme {
           ),
           textStyle: GoogleFonts.plusJakartaSans(
             fontWeight: FontWeight.w600,
-            fontSize: 15,
+            fontSize: 13,
           ),
         ),
       ),
@@ -138,7 +141,7 @@ class AppTheme {
         fillColor: surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
-          vertical: 16,
+          vertical: 12,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

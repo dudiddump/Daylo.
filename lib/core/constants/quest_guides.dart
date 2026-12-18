@@ -6,6 +6,18 @@ class QuestGuide {
 }
 
 const questGuides = <String, QuestGuide>{
+  'nature_04': QuestGuide(
+    ['Choose a safe nearby route.', 'Walk at your own pace for up to 15 minutes.', 'Capture one detail once safely stopped.'],
+    ['Pedestrian walkway', 'Public park'],
+  ),
+  'creative_04': QuestGuide(
+    ['Choose something you can see.', 'Sketch it for 10 minutes.', 'Save a photo of your sketch.'],
+    ['Anywhere you can sit comfortably'],
+  ),
+  'photo_04': QuestGuide(
+    ['Look around for three interesting details.', 'Photograph one detail with permission if needed.', 'Save the moment.'],
+    ['Public garden', 'Safe nearby public space'],
+  ),
   'nature_01': QuestGuide(
     [
       'Choose a safe outdoor spot.',

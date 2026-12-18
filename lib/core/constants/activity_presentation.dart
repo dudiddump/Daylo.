@@ -1,6 +1,9 @@
 // Presentation and budget policy, keyed by the existing catalog IDs.
 // No Firestore schema changes. Existing numeric fields remain compatible.
 const dayloActivityEmojis = <String, String>{
+  'nature_04': '🚶',
+  'creative_04': '✏️',
+  'photo_04': '📷',
   'nature_01': '🧺',
   'nature_02': '🚶',
   'nature_03': '🌱',
@@ -41,6 +44,7 @@ const dayloActivityEmojis = <String, String>{
 // Free means the suggested activity itself can be completed without paying.
 // Travel, parking, purchases, equipment rental and venue tickets are excluded.
 const _free = {
+  'nature_04', 'creative_04', 'photo_04',
   'nature_02',
   'nature_03',
   'wellness_01',

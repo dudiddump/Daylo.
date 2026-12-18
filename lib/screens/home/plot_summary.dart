@@ -42,25 +42,42 @@ class _PlotDayDropState extends State<PlotDayDrop> {
     builder: (context, snapshot) {
       final data = snapshot.data?.data();
       final accepted = data?['accepted'] == true;
-      return Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(accepted ? dayloDataTitle(data) : 'A little adventure awaits.',
-                style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              Text(snapshot.hasError ? 'Unable to load DayDrop.' : accepted
-                ? (widget.completed ? 'Today is canon!' : 'Your accepted DayDrop is ready in Quests.')
-                : 'Discover something outside your routine.'),
-              const SizedBox(height: 12),
-              ElevatedButton(onPressed: widget.onOpen,
-                child: Text(accepted ? 'Open my DayDrop' : 'Explore my quests')),
-            ],
-          ),
+      final theme = Theme.of(context);
+      final c = theme.colorScheme;
+      final revealed = data != null;
+      final title = revealed ? dayloDataTitle(data) : 'Unlock your DayDrop';
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: c.primary,
+          borderRadius: BorderRadius.circular(16),
         ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(widget.completed ? 'Done for today' : accepted ? 'Ready to go' : 'New DayDrop every day',
+              style: theme.textTheme.labelMedium?.copyWith(color: c.onPrimary))),
+            Icon(widget.completed ? Icons.check_circle_outline : Icons.bolt_outlined, color: c.onPrimary, size: 20),
+          ]),
+          const SizedBox(height: 10),
+          Text(title, style: theme.textTheme.titleLarge?.copyWith(color: c.onPrimary)),
+          const SizedBox(height: 6),
+          Text(snapshot.hasError ? 'Unable to load DayDrop.' : widget.completed
+            ? 'You made today canon. Enjoy the rest of your day.'
+            : revealed
+              ? (data?['description']?.toString() ?? 'Make it happen at your own pace.')
+              : 'Swap a little scrolling for a moment you can remember.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: c.onPrimary)),
+          if (revealed && !widget.completed && data?['duration'] != null) ...[
+            const SizedBox(height: 8),
+            Text(data?['duration']?.toString() ?? '', style: theme.textTheme.bodySmall?.copyWith(color: c.onPrimary)),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, child: ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: c.surface, foregroundColor: c.onSurface),
+            onPressed: widget.onOpen,
+            child: Text(widget.completed ? 'See my quests' : accepted ? 'Continue DayDrop' : revealed ? 'Review DayDrop' : 'Choose today’s quest'),
+          )),
+        ]),
       );
     },
   );

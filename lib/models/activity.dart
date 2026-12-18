@@ -23,6 +23,18 @@ class Activity {
     this.companions = const ['solo', 'duo', 'group'],
   });
 
+  /// Upper end of the catalog estimate; unknown durations do not match a time cap.
+  int? get maxDurationMinutes {
+    final match = RegExp(r'^(\d+)(?:\s*-\s*(\d+))?\s*(minutes?|hours?|days?)$')
+        .firstMatch(duration.toLowerCase().trim());
+    if (match == null) return null;
+    final value = int.parse(match.group(2) ?? match.group(1)!);
+    final unit = match.group(3)!;
+    return value * (unit.startsWith('day') ? 1440 : unit.startsWith('hour') ? 60 : 1);
+  }
+
+  bool fitsMinutes(int cap) => cap == 0 || (maxDurationMinutes != null && maxDurationMinutes! <= cap);
+
   String formatPrice(int price) {
     if (price == 0) return 'Rp0';
 

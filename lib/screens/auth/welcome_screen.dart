@@ -58,9 +58,9 @@ class WelcomeScreen extends StatelessWidget {
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 1,
-                                    color: colors.brightness == Brightness.dark
+                                    color: colors.secondary.computeLuminance() > .45
                                         ? Colors.black
-                                        : colors.onSurface,
+                                        : Colors.white,
                                   ),
                                 ),
                               ),
@@ -75,9 +75,9 @@ class WelcomeScreen extends StatelessWidget {
                                 'Daylo.',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.sora(
-                                  fontSize: 92,
+                                  fontSize: 76,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: -7,
+                                  letterSpacing: -5,
                                   height: 1,
                                   color: colors.primary,
                                 ),
@@ -91,7 +91,7 @@ class WelcomeScreen extends StatelessWidget {
                               'Stop scrolling.\nGo strolling.',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.sora(
-                                fontSize: 28,
+                                fontSize: 24,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: -1,
                                 height: 1.25,
@@ -103,8 +103,8 @@ class WelcomeScreen extends StatelessWidget {
 
                             // DESCRIPTION
                             Text(
-                              'More adventures, more memories,\n'
-                              'and definitely more lore.',
+                              'Make time for life beyond the screen.\n'
+                              'One little adventure at a time.',
                               textAlign: TextAlign.center,
                               style: typography.bodyMedium?.copyWith(
                                 height: 1.7,

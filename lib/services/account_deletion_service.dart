@@ -1,4 +1,5 @@
 import 'timeline_import_service.dart';
+import 'offline_plan.dart';
 import 'cloud_photo_service.dart';
 import 'synced_photo_service.dart';
 import 'daylo_google_auth.dart';
@@ -141,6 +142,7 @@ class AccountDeletionService {
     await _purge(profile.collection('quests'));
     progress('Removing photos and saved login on this device...');
     await _clearLocal(uid, email);
+    await OfflinePlan.clear(uid);
     await TimelineImportService.clear(uid);
     progress('Removing profile and authentication account...');
     // Keep a minimal lock/tombstone until a project admin removes it.

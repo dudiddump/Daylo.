@@ -11,6 +11,8 @@ import '../../providers/theme_provider.dart';
 import '../../services/onboarding_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/user_service.dart';
+import '../../services/offline_plan.dart';
+import '../shared/offline_plan_picker.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -33,6 +35,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _profileFormKey = GlobalKey<FormState>();
 
   int _step = 0;
+  OfflinePlan _plan = const OfflinePlan();
 
   bool _isLoading = false;
 
@@ -49,12 +52,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     'Meet the Main Character.',
     'Pick Your Era.',
     'Vibe Check.',
+    'Your offline era.',
   ];
 
   final List<String> _subtitles = [
     'Every good story starts with you.',
     'New era, new aesthetic. Which one is you?',
     'Tell us what makes you wanna go outside.',
+    'Make a little room for life beyond the screen.',
   ];
 
   @override
@@ -179,7 +184,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     FocusScope.of(context).unfocus();
 
-    if (_step < 2) {
+    if (_step < 3) {
       setState(() {
         _step++;
       });
@@ -219,6 +224,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     try {
       await saveProfilePicture();
+      final user = _authService.currentUser;
+      if (user == null) throw StateError('Sign in again.');
+      await _plan.save(user.uid);
 
       await _onboardingService.completeOnboarding(
         fullName: _nameController.text.trim(),
@@ -252,12 +260,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final colors = Theme.of(context).colorScheme;
 
     return Row(
-      children: List.generate(3, (index) {
+      children: List.generate(4, (index) {
         return Expanded(
           child: Container(
             height: 5,
 
-            margin: EdgeInsets.only(right: index == 2 ? 0 : 6),
+            margin: EdgeInsets.only(right: index == 3 ? 0 : 6),
 
             decoration: BoxDecoration(
               color: index <= _step
@@ -1082,6 +1090,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       case 2:
         return buildVibeStep();
 
+      case 3:
+        return OfflinePlanPicker(plan: _plan, onChanged: (plan) => setState(() => _plan = plan));
+
       default:
         return const SizedBox.shrink();
     }
@@ -1125,7 +1136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             'Daylo.',
 
                             style: GoogleFonts.sora(
-                              fontSize: 28,
+                              fontSize: 24,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -2,
                               color: colors.primary,
@@ -1175,7 +1186,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                       children: [
                         Text(
-                          'STEP ${_step + 1} OF 3',
+                          'STEP ${_step + 1} OF 4',
 
                           style: GoogleFonts.spaceMono(
                             fontSize: 11,
@@ -1228,7 +1239,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               color: colors.primary,
                             ),
                           )
-                        : Text(_step == 2 ? 'Let my era begin!' : 'Next'),
+                        : Text(_step == 3 ? 'Let my era begin!' : 'Next'),
                   ),
                 ),
               ],

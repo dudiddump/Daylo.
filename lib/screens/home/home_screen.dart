@@ -11,6 +11,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../services/user_service.dart';
+import '../../services/offline_plan.dart';
+import '../shared/offline_plan_picker.dart';
 import '../../services/gamification_service.dart';
 import '../../services/quest_service.dart';
 import '../profile/profile_screen.dart';
@@ -29,6 +31,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final UserService _userService = UserService();
   int _selectedIndex = 0;
+  int _questRequest = 0;
+  bool _openShared = false;
+  OfflinePlan _plan = const OfflinePlan();
+  bool _planReady = false;
   final Set<int> _visitedTabs = {0};
   // DAYLO_THEME_SYNC
   String? _syncedTheme;
@@ -63,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _profileStream = _userService.getUserProfile();
+    _loadPlan();
     _avatarFuture = _userService.getProfilePicture();
     _completedStream = GamificationService().watchCompletedQuests();
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -77,6 +84,44 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Future<void> _loadPlan() async {
+    try {
+      final plan = await OfflinePlan.load(_userService.uid);
+      if (mounted) setState(() { _plan = plan; _planReady = true; });
+    } catch (_) {
+      if (mounted) setState(() => _planReady = true);
+    }
+  }
+
+  Future<void> _editPlan() async {
+    var draft = _plan;
+    final result = await showModalBottomSheet<OfflinePlan>(
+      context: context, isScrollControlled: true, useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, update) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Your offline plan', style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            OfflinePlanPicker(plan: draft, onChanged: (plan) => update(() => draft = plan)),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, draft), child: const Text('Save plan')),
+          ],
+        )),
+      )),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await result.save(_userService.uid);
+      if (mounted) setState(() => _plan = result);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save plan. Try again.')),
+      );
+    }
+  }
+
   void refreshAvatar() {
     if (mounted) {
       setState(() => _avatarFuture = _userService.getProfilePicture());
@@ -86,6 +131,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void changeTab(int index) => setState(() {
     _selectedIndex = index;
     _visitedTabs.add(index);
+  });
+
+  void openQuestSection(bool shared) => setState(() {
+    _openShared = shared;
+    _questRequest++;
+    _selectedIndex = 2;
+    _visitedTabs.add(2);
   });
 
   Widget buildAvatar(Map<String, dynamic> profile) {
@@ -135,6 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
+        if (!_planReady) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final profile = snapshot.data!.data() ?? <String, dynamic>{};
         _syncTheme(profile);
         final pages = <Widget>[
@@ -150,16 +203,19 @@ class _HomeScreenState extends State<HomeScreen> {
               return PlotScreen(
                 profile: profile,
                 onExplore: () => changeTab(1),
-                onQuests: () => changeTab(2),
-                onFriends: () => changeTab(2),
+                onQuests: () => openQuestSection(false),
+                onFriends: () => openQuestSection(true),
                 stats: stats,
+                plan: _plan,
+                onEditPlan: _editPlan,
+                weeklyCount: stats == null ? null : GameStats.weeklyCount(completed.data!.docs.map((doc) => doc.data()), DateTime.now()),
                 statsError: completed.hasError,
                 dailyCompleted: completed.data?.docs.any((q) => q.id == 'daily_${QuestService().todayKey}') ?? false,
               );
             },
           ),
-          ExploreScreen(profile: profile),
-          QuestsScreen(profile: profile),
+          ExploreScreen(profile: profile, plan: _plan),
+          QuestsScreen(profile: profile, plan: _plan, sectionRequest: _questRequest, openShared: _openShared),
           const LoreVaultScreen(),
           ProfileScreen(
             profile: profile,
@@ -174,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: Text(
               'Daylo.',
               style: GoogleFonts.sora(
-                fontSize: 28,
+                fontSize: 24,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -2,
                 color: colors.primary,
@@ -204,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           bottomNavigationBar: NavigationBar(
-            height: 72,
+            height: 66,
             selectedIndex: _selectedIndex,
             backgroundColor: colors.surface,
             indicatorColor: colors.primary.withValues(alpha: 0.12),

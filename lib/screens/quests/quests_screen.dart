@@ -10,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../services/quest_service.dart';
+import '../../services/offline_plan.dart';
 import 'complete_quest_screen.dart';
 import 'mini_drop_card.dart';
 import 'upcoming_shared_lore.dart';
@@ -19,7 +20,10 @@ import '../friends/group_lore_screen.dart';
 class QuestsScreen extends StatefulWidget {
   final Map<String, dynamic> profile;
 
-  const QuestsScreen({super.key, required this.profile});
+  final OfflinePlan plan;
+  final int sectionRequest;
+  final bool openShared;
+  const QuestsScreen({super.key, required this.profile, this.plan = const OfflinePlan(), this.sectionRequest = 0, this.openShared = false});
 
   @override
   State<QuestsScreen> createState() => _QuestsScreenState();
@@ -29,9 +33,12 @@ class _QuestsScreenState extends State<QuestsScreen> {
   final QuestService _service = QuestService();
 
   bool _isLoading = false;
+  final _dayDropAnchor = GlobalKey();
+  final _sharedAnchor = GlobalKey();
+  int _handledRequest = 0;
   // DAYLO_FINAL_DAILY
   String _dayKey = '';
-  String _dailyBudget = 'any';
+  late String _dailyBudget = widget.plan.initialBudget;
   final _budgetLow = TextEditingController(text: '1');
   final _budgetHigh = TextEditingController(text: '100000');
   Timer? _dayTimer;
@@ -53,10 +60,30 @@ class _QuestsScreenState extends State<QuestsScreen> {
       if (!mounted || _isLoading || _dayKey == _service.todayKey) return;
       setState(() {
         _dayKey = _service.todayKey;
-        _dailyBudget = 'any';
+        _dailyBudget = widget.plan.initialBudget;
         _dailyStream = _service.watchDailyQuest();
       });
     });
+  }
+
+  void _scrollToRequestedSection() {
+    final request = widget.sectionRequest;
+    if (request == 0 || request == _handledRequest) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || request != widget.sectionRequest || request == _handledRequest) return;
+      final target = (widget.openShared ? _sharedAnchor : _dayDropAnchor).currentContext;
+      if (target == null) return;
+      _handledRequest = request;
+      Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 280), alignment: .04);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant QuestsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plan.barrier != widget.plan.barrier && !_isLoading) {
+      _dailyBudget = widget.plan.initialBudget;
+    }
   }
 
   @override
@@ -68,7 +95,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
   }
 
   List<String> get vibes {
-    return List<String>.from(widget.profile['vibePreferences'] ?? []);
+    final raw = widget.profile['vibePreferences'];
+    return {...(raw is List ? raw.whereType<String>() : <String>[]), ...widget.plan.preferredCategories}.toList();
   }
 
   // SHOW MESSAGE
@@ -279,7 +307,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             data?['title']?.toString() ?? 'A little adventure awaits.',
 
             style: GoogleFonts.sora(
-              fontSize: 24,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
               color: ink,
               height: 1.25,
@@ -960,6 +988,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
           return doc.data()['status'] == 'completed';
         }).length;
 
+        _scrollToRequestedSection();
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
 
@@ -1021,6 +1050,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
               // DAYDROP HEADER
               Row(
+                key: _dayDropAnchor,
                 children: [
                   Expanded(
                     child: Text('DayDrop', style: typography.headlineSmall),
@@ -1151,7 +1181,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               else
                 buildQuestList(quests.where((q) => q.data()['source'] != 'sharedLore').toList()),
               const SizedBox(height: 28),
-              Row(children: [
+              Row(key: _sharedAnchor, children: [
                 Expanded(child: Text('SharedLore', style: typography.headlineSmall)),
                 IconButton(tooltip: 'Create SharedLore',
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CastScreen(showPlans: true))),
@@ -1214,7 +1244,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   '$value',
 
                   style: GoogleFonts.spaceMono(
-                    fontSize: 22,
+                    fontSize: 19,
                     fontWeight: FontWeight.w700,
                     color: colors.primary,
                   ),

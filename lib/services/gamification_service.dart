@@ -34,6 +34,22 @@ class GameStats {
       ? 'The Explorer'
       : 'The Beginning';
 
+  static DateTime weekStart(DateTime date) {
+    final local = date.toLocal();
+    return DateTime(local.year, local.month, local.day - local.weekday + 1);
+  }
+
+  static int weeklyCount(Iterable<Map<String, dynamic>> quests, DateTime now) {
+    final start = dayNumber(weekStart(now));
+    final today = dayNumber(now);
+    return quests.where((q) {
+      final stamp = q['completedAt'];
+      if (q['status'] != 'completed' || stamp is! Timestamp || stamp.toDate().isAfter(now)) return false;
+      final day = dayNumber(stamp.toDate());
+      return day >= start && day <= today;
+    }).length;
+  }
+
   static int dayNumber(DateTime date) {
     final local = date.toLocal();
     return DateTime.utc(

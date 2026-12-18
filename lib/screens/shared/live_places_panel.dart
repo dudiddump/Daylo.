@@ -36,7 +36,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
   int _nextOffset = 0;
   bool _hasMore = false;
   static const _pageSize = 40;
-  static const _maxResults = 120;
+  static const _maxResults = 200;
   bool get _exact => dayloIsCoordinates(widget.mapsQuery);
   bool get _supported =>
       dayloPlaceCategories.containsKey(widget.activityId) && !_exact;
@@ -246,7 +246,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
                 child: Text(
-                  'No places found. Try another activity, area or search.',
+                  'No matching places in the loaded results. Load more or try a different area.',
                 ),
               ),
             for (final p in results) ...[

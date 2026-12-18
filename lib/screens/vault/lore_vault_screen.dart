@@ -267,7 +267,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
                         Text(
                           snapshot.hasData ? '${all.length}' : '–',
                           style: GoogleFonts.spaceMono(
-                            fontSize: 28,
+                            fontSize: 23,
                             fontWeight: FontWeight.w700,
                             color: colors.onPrimary,
                           ),
@@ -291,7 +291,13 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
               icon: const Icon(Icons.calendar_today_outlined),
               label: const Text('DayRecap · See & share your day'),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DayRecapScreen(weekly: true))),
+              icon: const Icon(Icons.calendar_view_week_outlined),
+              label: const Text('Weekly Recap'),
+            ),
+            const SizedBox(height: 20),
             Text('LoreCards', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 14),
             TextField(

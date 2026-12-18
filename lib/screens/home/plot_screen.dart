@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../providers/theme_provider.dart';
 import '../../services/gamification_service.dart';
+import '../../services/offline_plan.dart';
+import '../recap/day_recap_screen.dart';
 
 class PlotScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
@@ -13,6 +15,9 @@ class PlotScreen extends StatelessWidget {
   final GameStats? stats;
   final bool statsError;
   final bool dailyCompleted;
+  final OfflinePlan plan;
+  final int? weeklyCount;
+  final VoidCallback onEditPlan;
   const PlotScreen({
     super.key,
     required this.profile,
@@ -22,6 +27,9 @@ class PlotScreen extends StatelessWidget {
     this.stats,
     this.statsError = false,
     this.dailyCompleted = false,
+    required this.plan,
+    this.weeklyCount,
+    required this.onEditPlan,
   });
   Border cardBorder(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -52,14 +60,14 @@ class PlotScreen extends StatelessWidget {
         context,
         Column(
           children: [
-            Icon(icon, color: icon == Icons.local_fire_department_outlined && context.watch<ThemeProvider>().currentTheme != DayloTheme.monochrome ? colors.secondary : colors.primary, size: 24),
+            Icon(icon, color: icon == Icons.local_fire_department_outlined && context.watch<ThemeProvider>().currentTheme != DayloTheme.monochrome ? colors.secondary : colors.primary, size: 20),
             const SizedBox(height: 10),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 '$number',
                 style: GoogleFonts.spaceMono(
-                  fontSize: 23,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: colors.onSurface,
                 ),
@@ -85,7 +93,7 @@ class PlotScreen extends StatelessWidget {
     final accent = currentTheme == DayloTheme.monochrome ? colors.onPrimary : currentTheme == DayloTheme.cherryCrush ? colors.secondaryContainer : colors.secondary;
     final dark = currentTheme == DayloTheme.afterHours;
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: dark ? colors.surface : colors.primary,
         border: dark ? Border.all(color: colors.primary.withValues(alpha: .35)) : null,
@@ -108,16 +116,16 @@ class PlotScreen extends StatelessWidget {
               Icon(Icons.auto_awesome, color: accent),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
             g.era,
             style: GoogleFonts.sora(
-              fontSize: 24,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
               color: dark ? colors.onSurface : colors.onPrimary,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           Row(
             children: [
               Text(
@@ -168,8 +176,8 @@ class PlotScreen extends StatelessWidget {
         Row(
           children: [
             Container(
-              width: 46,
-              height: 46,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: colors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
@@ -196,7 +204,7 @@ class PlotScreen extends StatelessWidget {
               Icon(Icons.check_circle_outline, color: colors.primary),
           ],
         ),
-        padding: 13,
+        padding: 10,
       ),
     );
   }
@@ -242,7 +250,7 @@ class PlotScreen extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 28),
+            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 23),
             const SizedBox(height: 14),
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
@@ -253,141 +261,98 @@ class PlotScreen extends StatelessWidget {
       ),
     ),
   );
+  Widget weeklyCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final currentTheme = context.watch<ThemeProvider>().currentTheme;
+    final accent = currentTheme == DayloTheme.monochrome ? colors.primary : colors.secondary;
+    final count = weeklyCount;
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: currentTheme == DayloTheme.monochrome ? colors.surface : colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withValues(alpha: .65)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('This week', style: theme.textTheme.titleMedium)),
+          TextButton(onPressed: onEditPlan, child: const Text('Edit goal')),
+        ]),
+        Text(count == null ? '– / ${plan.goal} quests' : '$count / ${plan.goal} quests',
+          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(value: count == null ? 0.0 : (count / plan.goal).clamp(0.0, 1.0).toDouble(),
+          color: accent, backgroundColor: colors.onSurface.withValues(alpha: .12), minHeight: 6),
+        const SizedBox(height: 10),
+        Text(count == null ? 'Progress not available yet.' : count >= plan.goal
+          ? 'Goal reached. Take it at your own pace.'
+          : '${plan.goal - count} more to reach your goal. Small moments count.',
+          style: theme.textTheme.bodySmall),
+        const SizedBox(height: 6),
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const DayRecapScreen(weekly: true))),
+          icon: const Icon(Icons.calendar_view_week_outlined, size: 17),
+          label: const Text('Weekly recap'),
+        )),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final typography = Theme.of(context).textTheme;
-    final name =
-        (profile['fullName'] ?? profile['username'] ?? 'Main Character')
-            .toString()
-            .trim();
-    final firstName = name.isEmpty
-        ? 'Main Character'
-        : name.split(RegExp(r'\s+')).first;
+    final name = (profile['fullName'] ?? profile['username'] ?? 'Main Character').toString().trim();
+    final firstName = name.isEmpty ? 'Main Character' : name.split(RegExp(r'\s+')).first;
     final g = stats;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'YOUR OFFLINE ERA',
-            style: GoogleFonts.spaceMono(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-              color: colors.primary,
-            ),
-          ),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Hey, $firstName!', style: typography.headlineLarge?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text(plan.prompt, style: typography.bodyMedium),
+        const SizedBox(height: 18),
+        Row(children: [
+          Expanded(child: Text("Today's plot", style: typography.headlineSmall)),
+          Text('DayDrop', style: typography.labelMedium?.copyWith(color: colors.primary)),
+        ]),
+        const SizedBox(height: 8),
+        PlotDayDrop(onOpen: onQuests, completed: dailyCompleted),
+        const SizedBox(height: 12),
+        weeklyCard(context),
+        const SizedBox(height: 20),
+        Text('Make a plan', style: typography.headlineSmall),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          quick(context, 'The Outside', 'Find a real-life adventure', Icons.explore_outlined, onExplore),
+          const SizedBox(width: 10),
+          quick(context, 'SharedLore', 'Make plans together', Icons.people_outline, onFriends),
+        ]),
+        const SizedBox(height: 20),
+        const PlotFootprint(),
+        const SizedBox(height: 22),
+        Text('Your era', style: typography.headlineSmall),
+        const SizedBox(height: 10),
+        if (g == null)
+          surface(context, Text(statsError ? 'Could not load progress. Check your connection.' : 'Loading your progress...'))
+        else ...[
+          eraCard(context, g),
           const SizedBox(height: 10),
-          Text(
-            'Hey, $firstName!',
-            style: typography.headlineLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1,
-            ),
-          ),
+          Row(children: [
+            stat(context, Icons.auto_awesome, g.points, 'LorePoints'),
+            const SizedBox(width: 8),
+            stat(context, Icons.local_fire_department_outlined, g.streak, 'Streak'),
+            const SizedBox(width: 8),
+            stat(context, Icons.emoji_events_outlined, g.count, 'Canon Events'),
+          ]),
+          const SizedBox(height: 18),
+          Text('Achievements', style: typography.headlineSmall),
           const SizedBox(height: 10),
-          Text('Ready to make today canon?', style: typography.bodyMedium),
-          const SizedBox(height: 24),
-          if (g == null)
-            surface(
-              context,
-              Text(
-                statsError
-                    ? 'Could not load your progress. Check your connection.'
-                    : 'Loading your progress...',
-              ),
-            )
-          else ...[
-            eraCard(context, g),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                stat(context, Icons.auto_awesome, g.points, 'LorePoints'),
-                const SizedBox(width: 9),
-                stat(
-                  context,
-                  Icons.local_fire_department_outlined,
-                  g.streak,
-                  'On Fire',
-                ),
-                const SizedBox(width: 9),
-                stat(
-                  context,
-                  Icons.emoji_events_outlined,
-                  g.count,
-                  'Canon Events',
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Best streak: ${g.longestStreak} ${g.longestStreak == 1 ? "day" : "days"}',
-              style: typography.bodySmall,
-            ),
-          ],
-          const SizedBox(height: 28),
-          Row(
-            children: [
-              Expanded(child: Text('DayDrop', style: typography.headlineSmall)),
-              Text(
-                'YOUR DAILY PLOT',
-                style: GoogleFonts.spaceMono(
-                  fontSize: 10,
-                  color: colors.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          PlotDayDrop(onOpen: onQuests, completed: dailyCompleted),
-          const SizedBox(height: 28),
-          Text("What's the plan?", style: typography.headlineSmall),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              quick(
-                context,
-                'The Outside',
-                'Find an adventure',
-                Icons.explore_outlined,
-                onExplore,
-              ),
-              const SizedBox(width: 12),
-              quick(
-                context,
-                'SharedLore',
-                'Make plans together',
-                Icons.people_outline,
-                onFriends,
-              ),
-            ],
-          ),
-          if (g != null) ...[
-            const SizedBox(height: 28),
-            Text('Achievements', style: typography.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              'Little wins from your offline era.',
-              style: typography.bodySmall,
-            ),
-            const SizedBox(height: 14),
-            achievements(context, g),
-          ],
-          const SizedBox(height: 20),
-          const PlotFootprint(),
-          const SizedBox(height: 16),
-          Text(
-            'Less scrolling. More living.',
-            textAlign: TextAlign.center,
-            style: typography.bodySmall?.copyWith(
-              color: colors.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
+          achievements(context, g),
         ],
-      ),
+      ]),
     );
   }
 }

@@ -314,7 +314,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       Text(
                         'Daylo.',
                         style: GoogleFonts.sora(
-                          fontSize: 42,
+                          fontSize: 34,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -3,
                           color: colors.primary,

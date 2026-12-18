@@ -5,6 +5,7 @@ import '../../core/constants/activity_presentation.dart';
 import '../../core/constants/quest_guides.dart';
 import '../../models/activity.dart';
 import '../../services/geoapify_places_service.dart';
+import '../../services/offline_plan.dart';
 import '../shared/daylo_maps_area.dart';
 import '../shared/live_places_panel.dart';
 import 'activity_detail_screen.dart';
@@ -34,9 +35,11 @@ const _budgets = <String, String>{
   'custom': 'Custom budget',
 };
 
+const _times = <int, String>{0: 'Any time', 15: '15 min', 30: '30 min', 60: '1 hour', 480: 'A whole day'};
+
 class _ExploreFilters {
   final String area, category, party, budget;
-  final int groupSize, low, high;
+  final int groupSize, low, high, minutes;
   final bool total;
   const _ExploreFilters({
     this.area = 'All Jakarta',
@@ -44,6 +47,7 @@ class _ExploreFilters {
     this.party = 'solo',
     this.budget = 'any',
     this.groupSize = 3,
+    this.minutes = 0,
     this.low = 1000,
     this.high = 100000,
     this.total = false,
@@ -65,6 +69,7 @@ class _ExploreFilters {
     _ => double.infinity,
   };
   bool matches(Activity a) {
+    if (!a.fitsMinutes(minutes)) return false;
     if (category != 'all' &&
         a.category != category &&
         !(category == 'photography' && a.category == 'photo')) {
@@ -95,7 +100,8 @@ class _ExploreFilters {
 
 class ExploreScreen extends StatefulWidget {
   final Map<String, dynamic> profile;
-  const ExploreScreen({super.key, required this.profile});
+  final OfflinePlan plan;
+  const ExploreScreen({super.key, required this.profile, this.plan = const OfflinePlan()});
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
@@ -108,7 +114,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
-    _filters = _ExploreFilters(area: dayloMapsArea.value);
+    _filters = _ExploreFilters(area: dayloMapsArea.value, minutes: widget.plan.initialMinutes, budget: widget.plan.initialBudget);
+    if (_filters.minutes > 0) _showPlaces = false;
     dayloMapsArea.addListener(_syncArea);
   }
 
@@ -127,8 +134,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
         low: _filters.low,
         high: _filters.high,
         total: _filters.total,
+        minutes: _filters.minutes,
       ),
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant ExploreScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plan.barrier != widget.plan.barrier) {
+      _filters = _ExploreFilters(area: _filters.area, category: _filters.category,
+        party: _filters.party, budget: widget.plan.initialBudget, groupSize: _filters.groupSize,
+        low: _filters.low, high: _filters.high, total: _filters.total, minutes: widget.plan.initialMinutes);
+      if (_filters.minutes > 0) _showPlaces = false;
+    }
   }
 
   @override
@@ -143,9 +162,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final vibes = rawVibes is List ? rawVibes.whereType<String>().toList() : <String>[];
     final result = ActivityCatalog.activities.where(_filters.matches).toList();
     result.sort((a, b) {
-      final diff =
-          (vibes.contains(b.category) ? 1 : 0) -
-          (vibes.contains(a.category) ? 1 : 0);
+      int score(Activity a) => (vibes.contains(a.category) ? 2 : 0) + (widget.plan.preferredCategories.contains(a.category) ? 1 : 0);
+      final diff = score(b) - score(a);
       return diff == 0 ? a.title.compareTo(b.title) : diff;
     });
     return result;
@@ -219,7 +237,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (selected == null || !mounted) {
       return;
     }
-    setState(() => _filters = selected);
+    setState(() { _filters = selected; if (selected.minutes > 0 && selected.minutes <= 30) _showPlaces = false; });
     dayloMapsArea.value = selected.area;
   }
 
@@ -405,6 +423,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             children: [
               for (final value in [
                 _categories[_filters.category] ?? _filters.category,
+                if (_filters.minutes > 0) _times[_filters.minutes]!,
                 _filters.budgetText,
                 party,
                 if (_filters.total) 'Total budget',
@@ -415,7 +434,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Text('How much time have you got?', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            for (final item in _times.entries)
+              ChoiceChip(label: Text(item.value), selected: _filters.minutes == item.key,
+                onSelected: (_) => setState(() {
+                  _filters = _ExploreFilters(area: _filters.area, category: _filters.category,
+                    party: _filters.party, budget: _filters.budget, groupSize: _filters.groupSize,
+                    low: _filters.low, high: _filters.high, total: _filters.total, minutes: item.key);
+                  if (item.key <= 30 && item.key > 0) _showPlaces = false;
+                  _search.clear();
+                })),
+          ]),
+          const SizedBox(height: 10),
           Row(children: [_tab('Places', true), _tab('Adventures', false)]),
           const SizedBox(height: 16),
           TextField(
@@ -437,10 +470,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           const SizedBox(height: 20),
           if (_showPlaces) ...[
-            if (chosen == null)
-              const _EmptyState(
-                message: 'No mapped places for these filters. Try Adventures for more ideas and Google Maps search.',
-              )
+            if (chosen == null) ...[
+              const _EmptyState(message: 'No mapped places for these filters.'),
+              OutlinedButton(onPressed: () => _switch(false), child: const Text('See adventures instead')),
+            ]
             else ...[
               Text('Find a place', style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
@@ -561,6 +594,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       _party = widget.initial.party,
       _budget = widget.initial.budget;
   late int _group = widget.initial.groupSize;
+  late int _minutes = widget.initial.minutes;
   late bool _total = widget.initial.total;
   late final _min = TextEditingController(text: '${widget.initial.low}');
   late final _max = TextEditingController(text: '${widget.initial.high}');
@@ -593,6 +627,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         low: low ?? 1000,
         high: high ?? 100000,
         total: _total,
+        minutes: _minutes,
       ),
     );
   }
@@ -672,6 +707,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                       },
                     ),
                     const SizedBox(height: 18),
+                    _dropdown('Time available', '$_minutes', {for (final entry in _times.entries) '${entry.key}': entry.value}, (v) { if (v != null) setState(() => _minutes = int.parse(v)); }),
+                    const SizedBox(height: 16),
                     Text("Who's coming?", style: theme.textTheme.titleSmall),
                     const SizedBox(height: 8),
                     Wrap(

@@ -3,6 +3,21 @@ import '../../models/activity.dart';
 class ActivityCatalog {
   static const activities = <Activity>[
     Activity(
+      id: 'nature_04', title: '15-Minute Fresh Air', category: 'nature',
+      description: 'Put your phone away and take a short walk somewhere safe and nearby.',
+      minCost: 0, maxCost: 0, duration: '15 minutes', mapsQuery: 'public park',
+    ),
+    Activity(
+      id: 'creative_04', title: 'Pocket Sketch', category: 'creative',
+      description: 'Take a piece of paper and sketch an everyday object without scrolling.',
+      minCost: 0, maxCost: 0, duration: '10 minutes', mapsQuery: '',
+    ),
+    Activity(
+      id: 'photo_04', title: 'Little Details', category: 'photography',
+      description: 'Notice three interesting details nearby and capture one photo to remember.',
+      minCost: 0, maxCost: 0, duration: '15 minutes', mapsQuery: 'public garden',
+    ),
+    Activity(
       id: 'nature_01',
       title: 'Sunset Picnic',
       category: 'nature',

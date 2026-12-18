@@ -16,6 +16,8 @@ const dayloAreaCenters = <String, (double, double)>{
 
 // Only categories with a meaningful match. Other activities retain Maps search.
 const dayloPlaceCategories = <String, String>{
+  'nature_04': 'leisure.park',
+  'photo_04': 'leisure.park',
   'nature_01': 'leisure.park',
   'nature_02': 'leisure.park',
   'nature_03': 'leisure.park',

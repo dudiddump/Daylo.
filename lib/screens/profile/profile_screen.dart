@@ -206,7 +206,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ? 'D'
                               : name.substring(0, 1).toUpperCase(),
                           style: GoogleFonts.sora(
-                            fontSize: 36,
+                            fontSize: 30,
                             fontWeight: FontWeight.w800,
                             color: colors.onPrimary,
                           ),
