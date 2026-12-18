@@ -6,7 +6,7 @@ import '../../services/group_lore_service.dart';
 import '../friends/cast_screen.dart';
 import '../friends/group_lore_screen.dart';
 
-/// Accepted plans appear here without creating a second quest or awarding LP.
+/// Pending and accepted plans appear here without creating a second quest or awarding LP.
 /// Actual quest creation still requires every participant's confirmation.
 class UpcomingSharedLore extends StatefulWidget {
   final Set<String> savedQuestIds;
@@ -41,19 +41,20 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
     final docs = snapshot.data!.docs.where((doc) {
       if (widget.savedQuestIds.contains('shared_${doc.id}')) return false;
       final p = doc.data();
-      if (group) {
-        final members = (p['members'] as List?) ?? const [];
-        final accepted = (p['accepted'] as List?) ?? const [];
-        return p['status'] == 'open' && members.isNotEmpty &&
-            accepted.toSet().containsAll(members);
-      }
-      return p['status'] == 'accepted';
+      return group ? p['status'] == 'open' :
+          p['status'] == 'pending' || p['status'] == 'accepted';
     }).toList();
     if (docs.isEmpty) return const SizedBox.shrink();
+    docs.sort((a, b) {
+      final x = a.data()['scheduledAt'];
+      final y = b.data()['scheduledAt'];
+      if (x is Timestamp && y is Timestamp) return x.toDate().compareTo(y.toDate());
+      return x is Timestamp ? -1 : y is Timestamp ? 1 : 0;
+    });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(group ? 'Group SharedLore' : 'SharedLore',
+        Text(group ? 'Group plans' : 'Duo plans',
           style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         for (final doc in docs) _tile(doc.data(), group),
@@ -66,6 +67,13 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
     final stamp = plan['scheduledAt'];
     final date = stamp is Timestamp ? stamp.toDate().toLocal() : null;
     final locked = date == null || DateTime.now().isBefore(date);
+    final members = (plan['members'] as List?) ?? const [];
+    final accepted = (plan['accepted'] as List?) ?? const [];
+    final pending = group ? members.isEmpty || !accepted.toSet().containsAll(members)
+        : plan['status'] == 'pending';
+    final confirmed = group ? members.isNotEmpty &&
+        ((plan['done'] as List?) ?? const []).toSet().containsAll(members)
+        : plan['senderDone'] == true && plan['receiverDone'] == true;
     final label = date == null ? 'Schedule unavailable' :
         '${MaterialLocalizations.of(context).formatFullDate(date)} · ${TimeOfDay.fromDateTime(date).format(context)}';
     return Card(
@@ -81,7 +89,7 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
             if ((plan['location']?.toString() ?? '').isNotEmpty)
               Text(plan['location'].toString()),
             const SizedBox(height: 8),
-            Text(locked ? 'Upcoming · Canon locked' : 'Confirm attendance with your friends first.'),
+            Text(pending ? 'Waiting for acceptance' : locked ? 'Upcoming · Canon locked' : confirmed ? 'Ready to claim quest' : 'Confirm attendance with your friends first.'),
             TextButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => group ? const GroupLoreScreen() : const CastScreen(showPlans: true),
@@ -106,3 +114,4 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
     ],
   );
 }
+

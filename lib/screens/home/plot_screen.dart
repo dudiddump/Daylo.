@@ -314,25 +314,6 @@ class PlotScreen extends StatelessWidget {
         const SizedBox(height: 5),
         Text(plan.prompt, style: typography.bodyMedium),
         const SizedBox(height: 18),
-        Row(children: [
-          Expanded(child: Text("Today's plot", style: typography.headlineSmall)),
-          Text('DayDrop', style: typography.labelMedium?.copyWith(color: colors.primary)),
-        ]),
-        const SizedBox(height: 8),
-        PlotDayDrop(onOpen: onQuests, completed: dailyCompleted),
-        const SizedBox(height: 12),
-        weeklyCard(context),
-        const SizedBox(height: 20),
-        Text('Make a plan', style: typography.headlineSmall),
-        const SizedBox(height: 10),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          quick(context, 'The Outside', 'Find a real-life adventure', Icons.explore_outlined, onExplore),
-          const SizedBox(width: 10),
-          quick(context, 'SharedLore', 'Make plans together', Icons.people_outline, onFriends),
-        ]),
-        const SizedBox(height: 20),
-        const PlotFootprint(),
-        const SizedBox(height: 22),
         Text('Your era', style: typography.headlineSmall),
         const SizedBox(height: 10),
         if (g == null)
@@ -347,12 +328,35 @@ class PlotScreen extends StatelessWidget {
             const SizedBox(width: 8),
             stat(context, Icons.emoji_events_outlined, g.count, 'Canon Events'),
           ]),
+        ],
+        const SizedBox(height: 20),
+        Row(children: [
+          Expanded(child: Text("Today's plot", style: typography.headlineSmall)),
+          Text('DayDrop', style: typography.labelMedium?.copyWith(color: colors.primary)),
+        ]),
+        const SizedBox(height: 8),
+        PlotDayDrop(onOpen: onQuests, completed: dailyCompleted),
+        const SizedBox(height: 12),
+        Text('Make a plan', style: typography.headlineSmall),
+        const SizedBox(height: 10),
+        weeklyCard(context),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          quick(context, 'The Outside', 'Find a real-life adventure', Icons.explore_outlined, onExplore),
+          const SizedBox(width: 10),
+          quick(context, 'SharedLore', 'Make plans together', Icons.people_outline, onFriends),
+        ]),
+        const SizedBox(height: 20),
+        if (g != null) ...[
           const SizedBox(height: 18),
           Text('Achievements', style: typography.headlineSmall),
           const SizedBox(height: 10),
           achievements(context, g),
         ],
+        const SizedBox(height: 16),
+        const PlotFootprint(),
       ]),
     );
   }
 }
+

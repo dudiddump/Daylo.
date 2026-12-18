@@ -17,7 +17,7 @@ class PlotDayDrop extends StatefulWidget {
 class _PlotDayDropState extends State<PlotDayDrop> {
   final _service = QuestService();
   late String _day = _service.todayKey;
-  late Stream<DocumentSnapshot<Map<String, dynamic>>> _daily = _service.watchDailyQuest();
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _daily = _service.watchDailyQuest(dateKey: _day);
   Timer? _timer;
   @override
   void initState() {
@@ -26,7 +26,7 @@ class _PlotDayDropState extends State<PlotDayDrop> {
       if (mounted && _day != _service.todayKey) {
         setState(() {
           _day = _service.todayKey;
-          _daily = _service.watchDailyQuest();
+          _daily = _service.watchDailyQuest(dateKey: _day);
         });
       }
     });
@@ -38,9 +38,10 @@ class _PlotDayDropState extends State<PlotDayDrop> {
   }
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    key: ValueKey(_day),
     stream: _daily,
     builder: (context, snapshot) {
-      final data = snapshot.data?.data();
+      final data = snapshot.data?.id == _day ? snapshot.data?.data() : null;
       final accepted = data?['accepted'] == true;
       final theme = Theme.of(context);
       final c = theme.colorScheme;
@@ -64,18 +65,21 @@ class _PlotDayDropState extends State<PlotDayDrop> {
           Text(snapshot.hasError ? 'Unable to load DayDrop.' : widget.completed
             ? 'You made today canon. Enjoy the rest of your day.'
             : revealed
-              ? (data?['description']?.toString() ?? 'Make it happen at your own pace.')
+              ? (data['description']?.toString() ?? 'Make it happen at your own pace.')
               : 'Swap a little scrolling for a moment you can remember.',
             style: theme.textTheme.bodyMedium?.copyWith(color: c.onPrimary)),
-          if (revealed && !widget.completed && data?['duration'] != null) ...[
+          if (revealed && !widget.completed && data['duration'] != null) ...[
             const SizedBox(height: 8),
-            Text(data?['duration']?.toString() ?? '', style: theme.textTheme.bodySmall?.copyWith(color: c.onPrimary)),
+            Text(data['duration']?.toString() ?? '', style: theme.textTheme.bodySmall?.copyWith(color: c.onPrimary)),
           ],
           const SizedBox(height: 12),
           SizedBox(width: double.infinity, child: ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: c.surface, foregroundColor: c.onSurface),
-            onPressed: widget.onOpen,
-            child: Text(widget.completed ? 'See my quests' : accepted ? 'Continue DayDrop' : revealed ? 'Review DayDrop' : 'Choose today’s quest'),
+            onPressed: snapshot.hasError ? () => setState(() {
+              _day = _service.todayKey;
+              _daily = _service.watchDailyQuest(dateKey: _day);
+            }) : widget.onOpen,
+            child: Text(snapshot.hasError ? 'Retry DayDrop' : widget.completed ? 'See my quests' : accepted ? 'Continue DayDrop' : revealed ? 'Review DayDrop' : 'Choose today’s quest'),
           )),
         ]),
       );
@@ -144,3 +148,4 @@ class _PlotFootprintState extends State<PlotFootprint> {
     ],
   );
 }
+

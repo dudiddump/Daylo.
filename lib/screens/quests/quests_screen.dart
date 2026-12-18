@@ -54,14 +54,14 @@ class _QuestsScreenState extends State<QuestsScreen> {
     super.initState();
 
     _dayKey = _service.todayKey;
-    _dailyStream = _service.watchDailyQuest();
+    _dailyStream = _service.watchDailyQuest(dateKey: _dayKey);
     _questsStream = _service.watchQuests();
     _dayTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted || _isLoading || _dayKey == _service.todayKey) return;
       setState(() {
         _dayKey = _service.todayKey;
         _dailyBudget = widget.plan.initialBudget;
-        _dailyStream = _service.watchDailyQuest();
+        _dailyStream = _service.watchDailyQuest(dateKey: _dayKey);
       });
     });
   }
@@ -962,7 +962,78 @@ class _QuestsScreenState extends State<QuestsScreen> {
       return buildEmptyState();
     }
 
-    return Column(children: filtered.map(buildQuestCard).toList());
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = (constraints.maxWidth - 10) / 2;
+      final theme = Theme.of(context);
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final doc in filtered)
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: SizedBox(
+                  width: width,
+                  height: 168,
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => showQuestDetails(doc),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(sourceLabel(doc.data()['source']?.toString()),
+                              style: theme.textTheme.labelSmall,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                            const SizedBox(height: 6),
+                            Text(dayloDataTitle(doc.data()),
+                              style: theme.textTheme.titleSmall,
+                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                            const Spacer(),
+                            Text(doc.data()['status'] == 'completed'
+                                ? '✓ Completed' : 'In progress',
+                              style: theme.textTheme.bodySmall),
+                            const SizedBox(height: 6),
+                            Row(children: [
+                              Expanded(child: Text('See details',
+                                style: theme.textTheme.labelMedium)),
+                              const Icon(Icons.chevron_right, size: 16),
+                            ]),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    });
+  }
+
+  void showQuestDetails(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(
+      appBar: AppBar(title: const Text('Quest details')),
+      body: SafeArea(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _questsStream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const Center(child: Text('Could not load quest.'));
+          final docs = snapshot.data?.docs;
+          if (docs != null && !docs.any((q) => q.id == doc.id)) {
+            return const Center(child: Text('Quest removed.'));
+          }
+          final current = docs == null ? doc : docs.firstWhere((q) => q.id == doc.id);
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [buildQuestCard(current)],
+          );
+        },
+      )),
+    )));
   }
 
   // MAIN SCREEN
@@ -1071,11 +1142,28 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
               // DAILY QUEST STREAM
               StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                key: ValueKey(_dayKey),
                 stream: _dailyStream,
 
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return const Text('Gagal memuat DayDrop.');
+                    final error = snapshot.error;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(error is FirebaseException
+                            ? 'DayDrop unavailable (${error.code}). Check your connection or Firestore Rules.'
+                            : 'DayDrop is taking too long. Check your connection.'),
+                        OutlinedButton.icon(
+                          onPressed: () => setState(() {
+                            _dayKey = _service.todayKey;
+                            _dailyStream = _service.watchDailyQuest(dateKey: _dayKey);
+                          }),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry DayDrop'),
+                        ),
+                      ],
+                    );
                   }
 
                   if (!snapshot.hasData) {
@@ -1365,3 +1453,4 @@ class _CreateQuestDialogState extends State<CreateQuestDialog> {
     );
   }
 }
+

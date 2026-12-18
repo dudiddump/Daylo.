@@ -13,6 +13,7 @@ import '../../services/quest_service.dart';
 import '../../services/canon_service.dart';
 import '../../services/vault_service.dart';
 import '../vault/lore_vault_screen.dart';
+import 'recap_image.dart';
 
 class DayRecapScreen extends StatefulWidget {
   final bool weekly;
@@ -22,6 +23,7 @@ class DayRecapScreen extends StatefulWidget {
 }
 
 class _DayRecapScreenState extends State<DayRecapScreen> {
+  bool _sharing = false;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _quests;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _memories;
   late DateTime _date = _periodStart(DateTime.now());
@@ -128,30 +130,50 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
   );
 
   Future<void> _shareRecap(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs, int points) async {
+    if (_sharing) return;
     final date = _periodLabel(context);
-    final text = [
-      'DAYLO. · $_title',
-      date,
-      '${docs.length} quests · +$points LorePoints',
-      if (widget.weekly) '${docs.where((d) => d.data()["source"] == "sharedLore").length} shared quests',
-      '',
-      for (final doc in docs) dayloDataTitle(doc.data()),
-      '',
-      'Stop scrolling. Go strolling.',
-    ].join('\n');
+    final colors = Theme.of(context).colorScheme;
+    final shared = docs.where((d) => d.data()['source'] == 'sharedLore').length;
+    final types = docs.map((d) => d.data()['activityId']?.toString() ?? '')
+        .where((id) => id.isNotEmpty).toSet().length;
+    final text = 'DAYLO. · $_title\n$date\n${docs.length} quests · +$points LorePoints\n$shared shared quests\nStop scrolling. Go strolling.';
     final box = context.findRenderObject();
     final origin = box is RenderBox && box.hasSize
         ? box.localToGlobal(Offset.zero) & box.size : null;
+    setState(() => _sharing = true);
     try {
+      final bytes = await renderRecapImage(colors: colors, title: _title, period: date,
+        quests: docs.length, points: points, shared: shared, types: types);
+      if (!mounted) return;
+      // Preview before sending. Private photos, stories and place names stay out.
+      final send = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+        title: const Text('Share recap'),
+        content: SizedBox(width: 290, child: SingleChildScrollView(
+          child: Image.memory(bytes, fit: BoxFit.contain),
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          TextButton(onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: text));
+            if (dialogContext.mounted) Navigator.pop(dialogContext, false);
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Recap text copied.')));
+          }, child: const Text('Copy text')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Share image')),
+        ],
+      ));
+      if (send != true || !mounted) return;
       await SharePlus.instance.share(ShareParams(
-        text: text, title: 'My $_title',
-        sharePositionOrigin: origin,
+        files: [XFile.fromData(bytes, mimeType: 'image/png', name: 'DAYLO-recap.png')],
+        fileNameOverrides: const ['DAYLO-recap.png'],
+        title: 'My $_title', sharePositionOrigin: origin,
+        downloadFallbackEnabled: true,
       ));
     } catch (_) {
-      await Clipboard.setData(ClipboardData(text: text));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$_title copied. Paste it into your preferred app.')),
-      );
+        const SnackBar(content: Text('Could not share recap. Try again.')));
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
@@ -264,8 +286,8 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                           ]),
                         ],
                         const SizedBox(height: 12),
-                        OutlinedButton.icon(onPressed: docs.isEmpty ? null : () => _shareRecap(docs, stats.points),
-                          icon: const Icon(Icons.share_outlined), label: Text('Share $_title')),
+                        OutlinedButton.icon(onPressed: docs.isEmpty || _sharing ? null : () => _shareRecap(docs, stats.points),
+                          icon: const Icon(Icons.share_outlined), label: Text(_sharing ? 'Preparing recap…' : 'Share $_title')),
                         const SizedBox(height: 24),
                         Text(
                           'What you did',
@@ -407,3 +429,4 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
     );
   }
 }
+

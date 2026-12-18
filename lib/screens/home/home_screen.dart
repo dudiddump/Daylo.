@@ -116,9 +116,11 @@ class _HomeScreenState extends State<HomeScreen> {
       await result.save(_userService.uid);
       if (mounted) setState(() => _plan = result);
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save plan. Try again.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save plan. Try again.')),
+        );
+      }
     }
   }
 
@@ -357,3 +359,4 @@ class FeaturePlaceholder extends StatelessWidget {
     );
   }
 }
+

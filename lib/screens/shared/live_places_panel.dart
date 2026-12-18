@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/canon_service.dart';
 
 import '../../core/constants/activity_presentation.dart';
 import '../../services/geoapify_places_service.dart';
@@ -29,6 +31,7 @@ class LivePlacesPanel extends StatefulWidget {
 
 class _LivePlacesPanelState extends State<LivePlacesPanel> {
   static final _cache = <String, _CachedPlaces>{};
+  late final _visits = CanonService().watchCanonEvents();
   bool _loading = false, _searched = false;
   String? _error;
   List<DayloPlace> _places = [];
@@ -172,8 +175,18 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
     }
   }
 
+  int visitCount(DayloPlace p, List<QueryDocumentSnapshot<Map<String, dynamic>>> visits) {
+    return countPlaceVisits(p, visits.map((doc) => doc.data()));
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: _visits,
+    builder: (context, snapshot) => _buildPlaces(context,
+        snapshot.hasError ? [] : snapshot.data?.docs ?? []),
+  );
+
+  Widget _buildPlaces(BuildContext context, List<QueryDocumentSnapshot<Map<String, dynamic>>> visits) {
     final theme = Theme.of(context);
     final query = widget.searchText.trim().toLowerCase();
     final results = _places
@@ -288,6 +301,15 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                           color: theme.colorScheme.primary,
                         ),
                       ),
+                      if (visitCount(p, visits) > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('✓ Visited · ${visitCount(p, visits)}x',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.primary,
+                            )),
+                        ),
                       if (widget.onChoose != null)
                         Text(
                           'Plan this quest',
@@ -354,3 +376,4 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
     );
   }
 }
+

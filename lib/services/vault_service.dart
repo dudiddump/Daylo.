@@ -6,7 +6,7 @@ import 'synced_photo_service.dart';
 class VaultService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final LocalPhotoService _photos = SyncedPhotoService();
+  final SyncedPhotoService _photos = SyncedPhotoService();
 
   static const moods = <String, String>{
     'exhausted': '😫 Tired',
@@ -74,3 +74,4 @@ class VaultService {
     }
   }
 }
+

@@ -9,6 +9,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../services/canon_service.dart';
 import '../../services/local_photo_service.dart';
+import '../../services/geoapify_places_service.dart';
+import '../shared/location_picker.dart';
 
 class CompleteQuestScreen extends StatefulWidget {
   final String questId;
@@ -36,6 +38,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
   Uint8List? _photo;
 
   String? _selectedMood;
+  DayloPlace? _selectedPlace;
 
   bool _isSaving = false;
   bool _isPicking = false;
@@ -182,6 +185,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
         story: _storyController.text.trim(),
 
         mood: _selectedMood,
+        selectedPlace: _selectedPlace,
       );
 
       if (!mounted) return;
@@ -586,6 +590,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
 
                     TextField(
                       controller: _locationController,
+                      onChanged: (_) => setState(() => _selectedPlace = null),
 
                       enabled: !_isSaving,
 
@@ -602,6 +607,23 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                       ),
                     ),
 
+                    const SizedBox(height: 24),
+
+                    OutlinedButton.icon(
+                      onPressed: _isSaving ? null : () async {
+                        final place = await Navigator.of(context).push<DayloPlace>(
+                          MaterialPageRoute(builder: (_) => LocationPicker(initialQuery: _locationController.text)));
+                        if (!mounted || place == null) return;
+                        setState(() {
+                          _selectedPlace = place;
+                          _locationController.text = place.name;
+                        });
+                      },
+                      icon: const Icon(Icons.map_outlined),
+                      label: Text(_selectedPlace == null ? 'Choose place on map' : '✓ Map location selected'),
+                    ),
+                    if (_selectedPlace != null)
+                      Text(_selectedPlace!.address, style: typography.bodySmall),
                     const SizedBox(height: 24),
 
                     // STORY
@@ -708,3 +730,4 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
     );
   }
 }
+

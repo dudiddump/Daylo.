@@ -1,6 +1,7 @@
 import '../core/constants/activity_presentation.dart';
 
 import 'dart:math';
+import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -89,8 +90,21 @@ class QuestService {
     'duration': a.duration,
     'mapsQuery': a.mapsQuery,
   };
-  Stream<DocumentSnapshot<Map<String, dynamic>>> watchDailyQuest() =>
-      dailyRef.snapshots();
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchDailyQuest({String? dateKey}) {
+    var received = false;
+    return userRef.collection('dailyQuests').doc(dateKey ?? todayKey)
+        .snapshots()
+        .map((snapshot) {
+          received = true;
+          return snapshot;
+        })
+        .timeout(const Duration(seconds: 12), onTimeout: (sink) {
+          if (!received) {
+            sink.addError(TimeoutException('DayDrop is taking too long.'));
+            sink.close();
+          }
+        });
+  }
   Future<void> revealDailyQuest(
     List<String> vibes, {
     String budget = 'any',
@@ -231,3 +245,4 @@ class QuestService {
     });
   }
 }
+

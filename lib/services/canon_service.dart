@@ -4,13 +4,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'synced_photo_service.dart';
+import 'geoapify_places_service.dart';
 
 class CanonService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  final LocalPhotoService _photoService = SyncedPhotoService();
+  final SyncedPhotoService _photoService = SyncedPhotoService();
 
   String get uid {
     final user = _auth.currentUser;
@@ -38,6 +39,7 @@ class CanonService {
     required String location,
     required String story,
     required String? mood,
+    DayloPlace? selectedPlace,
   }) async {
     final userId = uid;
 
@@ -156,7 +158,10 @@ class CanonService {
           'people': (quest['people'] as num?)?.toInt() ?? 1,
 
           'location': location.trim(),
-          if (location.trim().isNotEmpty &&
+          if (selectedPlace != null && location.trim() == selectedPlace.name) ...{
+            'placeId': selectedPlace.id,
+            'placeMapsQuery': '${selectedPlace.lat},${selectedPlace.lon}',
+          } else if (location.trim().isNotEmpty &&
               location.trim() == quest['plannedLocation'] &&
               (quest['plannedPlaceId']?.toString() ?? '').isNotEmpty) ...{
             'placeId': quest['plannedPlaceId'],
@@ -228,3 +233,4 @@ class CanonService {
     return _photoService.getPhoto(uid: uid, photoId: photoId);
   }
 }
+

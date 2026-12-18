@@ -64,6 +64,42 @@ class DayloPlace {
 }
 
 class GeoapifyPlacesService {
+  Future<List<DayloPlace>> searchLocation(String query) async {
+    if (geoapifyKey.isEmpty) throw StateError('Place search is not connected.');
+    final uri = Uri.https('api.geoapify.com', '/v1/geocode/search', {
+      'text': query.trim(),
+      'format': 'geojson',
+      'filter': 'countrycode:id',
+      'limit': '8',
+      'lang': 'id',
+      'apiKey': geoapifyKey,
+    });
+    final response = await http.get(uri).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) throw StateError('Location search unavailable.');
+    final decoded = jsonDecode(response.body);
+    final results = <DayloPlace>[];
+    for (final feature in decoded['features'] as List) {
+      final p = feature['properties'] as Map;
+      final lat = p['lat'], lon = p['lon'];
+      if (lat is! num || lon is! num) continue;
+      final address = p['formatted']?.toString() ?? '';
+      final name = p['name']?.toString().trim() ?? '';
+      final label = name.isEmpty ? address : name;
+      if (label.isEmpty) continue;
+      results.add(DayloPlace(name: label.length > 100 ? label.substring(0, 100) : label,
+        address: address, id: p['place_id']?.toString() ?? '$lat,$lon',
+        lat: lat.toDouble(), lon: lon.toDouble()));
+    }
+    return results;
+  }
+
+  Uri mapPreview(DayloPlace place) => Uri.https('maps.geoapify.com', '/v1/staticmap', {
+    'style': 'osm-bright', 'width': '600', 'height': '360', 'zoom': '16',
+    'center': 'lonlat:${place.lon},${place.lat}',
+    'marker': 'lonlat:${place.lon},${place.lat};color:red;size:36',
+    'format': 'png', 'apiKey': geoapifyKey,
+  });
+
   Future<List<DayloPlace>> search({
     required String activityId,
     required String area,
@@ -135,4 +171,23 @@ class GeoapifyPlacesService {
     }
     return places;
   }
+}
+
+
+/// Only completed Canon Events are passed in. Do not infer visits from plans
+/// or from a manual name alone (different branches may share the same name).
+int countPlaceVisits(DayloPlace place, Iterable<Map<String, dynamic>> events) {
+  return events.where((data) {
+    final id = data['placeId']?.toString() ?? '';
+    if (id.isNotEmpty && id == place.id) return true;
+    final coords = (data['placeMapsQuery']?.toString() ?? '').split(',');
+    if (coords.length != 2) return false;
+    final lat = double.tryParse(coords[0]);
+    final lon = double.tryParse(coords[1]);
+    return lat != null && lon != null &&
+        (lat - place.lat).abs() < .0002 &&
+        (lon - place.lon).abs() < .0002 &&
+        data['location']?.toString().trim().toLowerCase() ==
+            place.name.trim().toLowerCase();
+  }).length;
 }
