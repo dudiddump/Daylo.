@@ -31,7 +31,7 @@ class UserService {
   }
 
   // The private cloud avatar is authoritative across devices.
-  Future<Uint8List?> getProfilePicture() async {
+  Future<Uint8List?> getProfilePicture({bool requireCloud = false}) async {
     final owner = uid;
     final cloud = CloudPhotoService();
     unawaited(SyncedPhotoService().syncLegacyPhotos(owner));
@@ -59,6 +59,7 @@ class UserService {
       await _cacheAvatar(owner, remote.bytes);
       return remote.bytes;
     } catch (_) {
+      if (requireCloud) rethrow;
       return _auth.currentUser?.uid == owner ? old : null;
     }
   }
@@ -100,3 +101,4 @@ class UserService {
     });
   }
 }
+

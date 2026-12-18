@@ -272,7 +272,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                               contentPadding: EdgeInsets.zero,
                               title: const Text('Make me discoverable'),
                               subtitle: const Text(
-                                'Allow signed-in users to find your username and name.',
+                                'Allow signed-in users to find your name, username and profile picture.',
                               ),
                               value: visible,
                               onChanged: _busy
@@ -291,7 +291,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                                 onPressed: _busy
                                     ? null
                                     : () => _run(
-                                        _social.publishProfile,
+                                        _social.refreshDiscoverableProfile,
                                         'Public profile refreshed.',
                                       ),
                                 child: const Text('Refresh public profile'),
@@ -307,7 +307,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   const SizedBox(height: 20),
                   _card(
                     const Text(
-                      'Photos are stored on this device. Clearing app or browser data may remove them.',
+                      'Your memories and original photos sync privately across devices. Only your profile thumbnail is public when discoverable.',
                     ),
                   ),
                   // DAYLO_DELETE_ACCOUNT
@@ -428,3 +428,4 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     ],
   );
 }
+

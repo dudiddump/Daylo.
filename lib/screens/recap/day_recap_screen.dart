@@ -142,8 +142,22 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
         ? box.localToGlobal(Offset.zero) & box.size : null;
     setState(() => _sharing = true);
     try {
+      TextStyle? displayStyle;
+      TextStyle? bodyStyle;
+      try {
+        displayStyle = GoogleFonts.sora(fontWeight: FontWeight.w800);
+        bodyStyle = GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500);
+        await GoogleFonts.pendingFonts([displayStyle, bodyStyle])
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {
+        // Offline export still works with the platform font.
+        displayStyle = null;
+        bodyStyle = null;
+      }
+      if (!mounted) return;
       final bytes = await renderRecapImage(colors: colors, title: _title, period: date,
-        quests: docs.length, points: points, shared: shared, types: types);
+        quests: docs.length, points: points, shared: shared, types: types,
+        displayStyle: displayStyle, bodyStyle: bodyStyle);
       if (!mounted) return;
       // Preview before sending. Private photos, stories and place names stay out.
       final send = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(

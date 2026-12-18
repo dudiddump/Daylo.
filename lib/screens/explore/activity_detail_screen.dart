@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/activity.dart';
 import '../../services/quest_service.dart';
+import '../quests/quest_detail_screen.dart';
 
 class ActivityDetailScreen extends StatefulWidget {
   final Activity activity;
@@ -35,6 +36,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   Map<String, String> _dayloSelectedFriends = {};
   bool _isSaving = false;
   bool _isSaved = false;
+  String? _savedQuestId;
 
   Activity get activity => widget.activity;
 
@@ -73,7 +75,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     });
 
     try {
-      await QuestService().addActivityQuest(
+      final id = await QuestService().addActivityQuest(
         activity,
         people: people,
         selectedFriends: _dayloSelectedFriends,
@@ -85,11 +87,13 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
       setState(() {
         _isSaved = true;
+        _savedQuestId = id;
       });
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Added to My Quest Gueh!')));
+      ).showSnackBar(SnackBar(content: const Text('Added to My Quest Gueh!'),
+        action: SnackBarAction(label: 'See quest', onPressed: () { if (context.mounted) openQuestDetails(context, id); })));
     } catch (e) {
       debugPrint('Save quest error: $e');
 
@@ -269,7 +273,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                     people: people,
                   ),
                   ElevatedButton.icon(
-                    onPressed: _isSaving || _isSaved ? null : addToQuest,
+                    onPressed: _isSaving ? null : _isSaved && _savedQuestId != null
+                        ? () => openQuestDetails(context, _savedQuestId!) : addToQuest,
 
                     icon: Icon(
                       _isSaved ? Icons.check_circle_outline : Icons.add_task,
@@ -279,7 +284,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                       _isSaving
                           ? 'Saving...'
                           : _isSaved
-                          ? 'Added to My Quest Gueh!'
+                          ? 'See quest'
                           : 'Add to My Quest Gueh',
                     ),
                   ),
@@ -303,3 +308,4 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     );
   }
 }
+

@@ -187,12 +187,12 @@ class QuestService {
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchQuests() =>
       questsRef.orderBy('createdAt', descending: true).snapshots();
-  Future<void> addPersonalQuest({
+  Future<String> addPersonalQuest({
     required String title,
     required String description,
   }) async {
     if (title.trim().isEmpty) throw ArgumentError('Quest title is required.');
-    await questsRef.add({
+    final doc = await questsRef.add({
       'title': title.trim(),
       'description': description.trim(),
       'source': 'personal',
@@ -200,9 +200,10 @@ class QuestService {
       'people': 1,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    return doc.id;
   }
 
-  Future<void> addActivityQuest(
+  Future<String> addActivityQuest(
     Activity activity, {
     required int people,
     Map<String, String> selectedFriends = const {},
@@ -216,7 +217,7 @@ class QuestService {
     if (people < (questGuides[activity.id]?.minimumPeople ?? 1)) {
       throw StateError('More participants required.');
     }
-    await questsRef.add({
+    final doc = await questsRef.add({
       ...activityData(activity),
       'source': 'outside',
       'status': 'active',
@@ -229,6 +230,7 @@ class QuestService {
         'plannedFriends': Map<String, String>.of(selectedFriends),
       'createdAt': FieldValue.serverTimestamp(),
     });
+    return doc.id;
   }
 
   Future<void> deleteQuest(String questId) async {

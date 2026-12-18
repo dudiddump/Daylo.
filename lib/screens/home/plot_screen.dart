@@ -160,81 +160,98 @@ class PlotScreen extends StatelessWidget {
     );
   }
 
-  Widget achievement(
-    BuildContext context,
-    String title,
-    String description,
-    IconData icon,
-    bool unlocked,
-  ) {
-    final colors = Theme.of(context).colorScheme;
-    final typography = Theme.of(context).textTheme;
+  List<({String title, String description, IconData icon, int current, int goal})>
+      achievementItems(GameStats g) => [
+    (title: 'First Plot', description: 'Complete your first quest.',
+      icon: Icons.flag_outlined, current: g.count, goal: 1),
+    (title: 'Explorer', description: 'Complete 5 quests from The Outside.',
+      icon: Icons.explore_outlined, current: g.outsideCount, goal: 5),
+    (title: 'On Fire', description: 'Reach a 3-day streak.',
+      icon: Icons.local_fire_department_outlined, current: g.longestStreak, goal: 3),
+    (title: 'Memory Maker', description: 'Complete 10 Canon Events.',
+      icon: Icons.camera_alt_outlined, current: g.count, goal: 10),
+    (title: 'Daily Devotee', description: 'Complete 5 DayDrops.',
+      icon: Icons.auto_awesome, current: g.dailyCount, goal: 5),
+    (title: 'Main Character', description: 'Earn 500 LorePoints.',
+      icon: Icons.emoji_events_outlined, current: g.points, goal: 500),
+  ];
+
+  Widget achievement(BuildContext context,
+      ({String title, String description, IconData icon, int current, int goal}) item) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final unlocked = item.current >= item.goal;
+    final accent = unlocked ? colors.primary : colors.secondary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: surface(
-        context,
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                unlocked ? icon : Icons.lock_outline,
-                color: unlocked
-                    ? colors.primary
-                    : colors.onSurface.withValues(alpha: 0.55),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: typography.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(description, style: typography.bodySmall),
-                ],
-              ),
-            ),
-            if (unlocked)
-              Icon(Icons.check_circle_outline, color: colors.primary),
-          ],
+      child: surface(context, Row(children: [
+        Container(
+          width: 42, height: 42,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(item.icon, color: accent),
         ),
-        padding: 10,
-      ),
+        const SizedBox(width: 12),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item.title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 3),
+            Text(item.description, style: theme.textTheme.bodySmall),
+            if (!unlocked) ...[
+              const SizedBox(height: 7),
+              LinearProgressIndicator(value: (item.current / item.goal).clamp(0.0, 1.0).toDouble(),
+                color: accent, minHeight: 4),
+            ],
+          ],
+        )),
+        const SizedBox(width: 10),
+        if (unlocked)
+          Icon(Icons.check_circle, color: accent)
+        else
+          Text('${item.current}/${item.goal}', style: theme.textTheme.labelSmall),
+      ]), padding: 12),
     );
   }
 
-  Widget achievements(BuildContext context, GameStats g) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      achievement(
-        context,
-        'First Plot',
-        'Complete your first quest.',
-        Icons.flag_outlined,
-        g.count >= 1,
-      ),
-      achievement(
-        context,
-        'Explorer',
-        'Complete 5 quests from The Outside.',
-        Icons.explore_outlined,
-        g.outsideCount >= 5,
-      ),
-      achievement(
-        context,
-        'On Fire',
-        'Reach a 3-day streak.',
-        Icons.local_fire_department_outlined,
-        g.longestStreak >= 3,
-      ),
-    ],
-  );
+  Widget achievements(BuildContext context, GameStats g) {
+    final all = achievementItems(g);
+    final locked = all.where((a) => a.current < a.goal).toList();
+    final unlocked = all.where((a) => a.current >= a.goal).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text('Achievements', style: Theme.of(context).textTheme.headlineSmall)),
+        TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (ctx) => Scaffold(
+            appBar: AppBar(title: const Text('Achievements')),
+            body: SafeArea(child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text('${unlocked.length}/${all.length} unlocked', style: Theme.of(ctx).textTheme.headlineMedium),
+                const SizedBox(height: 18),
+                if (locked.isNotEmpty) ...[
+                  Text('In progress', style: Theme.of(ctx).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  for (final item in locked) achievement(ctx, item),
+                  const SizedBox(height: 16),
+                ],
+                Text('Unlocked', style: Theme.of(ctx).textTheme.titleMedium),
+                const SizedBox(height: 10),
+                if (unlocked.isEmpty) const Text('No achievements unlocked yet.'),
+                for (final item in unlocked) achievement(ctx, item),
+              ],
+            )),
+          ),
+        )), child: const Text('View all')),
+      ]),
+      Text('${unlocked.length} of ${all.length} unlocked', style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 10),
+      if (locked.isEmpty) surface(context, const Text('All achievements unlocked!')),
+      for (final item in locked.take(3)) achievement(context, item),
+    ]);
+  }
   Widget quick(
     BuildContext context,
     String title,
@@ -349,8 +366,6 @@ class PlotScreen extends StatelessWidget {
         const SizedBox(height: 20),
         if (g != null) ...[
           const SizedBox(height: 18),
-          Text('Achievements', style: typography.headlineSmall),
-          const SizedBox(height: 10),
           achievements(context, g),
         ],
         const SizedBox(height: 16),

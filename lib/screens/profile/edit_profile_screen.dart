@@ -1,3 +1,4 @@
+import '../../services/social_service.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -197,6 +198,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           }
           return;
         }
+      }
+      try {
+        await SocialService().refreshDiscoverableProfile();
+      } catch (_) {
+        if (mounted) {
+          message('Profile saved, but public profile sync failed. Try again online.');
+        }
+        return;
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -422,3 +431,4 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 }
+

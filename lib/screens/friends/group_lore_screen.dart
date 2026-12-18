@@ -1,3 +1,4 @@
+import '../quests/quest_detail_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -364,8 +365,8 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                 }
                 final q = s.data!.data();
                 return ElevatedButton(
-                  onPressed: _busy || q != null
-                      ? null
+                  onPressed: _busy ? null : q != null
+                      ? () => openQuestDetails(context, 'shared_${doc.id}')
                       : () => run(
                           () => _group.claim(doc.id),
                           'Added to My Quest Gueh.',
@@ -374,8 +375,8 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                     q == null
                         ? 'Add to My Quest Gueh · +40 LP after Canon'
                         : q['status'] == 'completed'
-                        ? 'Canon Event completed!'
-                        : 'Added · Make it Canon',
+                        ? 'See completed quest'
+                        : 'See quest',
                   ),
                 );
               },
@@ -447,3 +448,4 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
     ),
   );
 }
+

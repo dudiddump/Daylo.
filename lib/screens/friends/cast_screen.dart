@@ -1,3 +1,4 @@
+import '../quests/quest_detail_screen.dart';
 import 'group_lore_screen.dart';
 
 import 'dart:convert';
@@ -314,47 +315,18 @@ class _CastScreenState extends State<CastScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Your name and username are visible to signed-in DAYLO users when discoverable. Sharing a profile thumbnail is optional. Your personal memories and account details stay private.',
+                'Your name, username and profile picture thumbnail are visible to signed-in DAYLO users when discoverable. Your memories and account details stay private.',
               ),
               const SizedBox(height: 8),
               ElevatedButton(
                 onPressed: _busy
                     ? null
                     : () =>
-                          act(_service.publishProfile, 'Public profile saved.'),
+                          act(visible ? _service.refreshDiscoverableProfile : _service.publishProfile, 'Public profile saved.'),
                 child: Text(
                   visible ? 'Refresh public profile' : 'Make me discoverable',
                 ),
               ),
-              if (visible) ...[
-                TextButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          if (await confirm(
-                                'Share your profile picture?',
-                                'A small copy of your current profile picture will be visible to signed-in DAYLO users. Your other photos stay private.',
-                              ) &&
-                              mounted) {
-                            await act(
-                              _service.shareAvatar,
-                              'Public photo updated.',
-                            );
-                          }
-                        },
-                  icon: const Icon(Icons.photo_outlined),
-                  label: const Text('Share / refresh public profile photo'),
-                ),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => act(
-                          _service.removeAvatar,
-                          'Public profile photo removed.',
-                        ),
-                  child: const Text('Remove public profile photo'),
-                ),
-              ],
               if (visible)
                 TextButton(
                   onPressed: _busy
@@ -545,18 +517,18 @@ class _CastScreenState extends State<CastScreen> {
                 }
                 final quest = snapshot.data!.data();
                 return ElevatedButton(
-                  onPressed: _busy || quest != null
-                      ? null
+                  onPressed: _busy ? null : quest != null
+                      ? () => openQuestDetails(context, 'shared_${doc.id}')
                       : () => act(
                           () => _service.addSharedQuest(doc.id),
-                          'Quest added. Open My Quest Gueh to add your photo.',
+                          'Quest added.',
                         ),
                   child: Text(
                     quest == null
                         ? 'Add to My Quest Gueh'
                         : quest['status'] == 'completed'
-                        ? 'Canon Event completed!'
-                        : 'Added · Make it Canon in Quests',
+                        ? 'See completed quest'
+                        : 'See quest',
                   ),
                 );
               },
@@ -844,3 +816,4 @@ class _PlanDialogState extends State<_PlanDialog> {
     ],
   );
 }
+

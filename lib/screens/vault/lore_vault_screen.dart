@@ -258,30 +258,33 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.auto_awesome, color: colors.onPrimary, size: 30),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          snapshot.hasData ? '${all.length}' : '–',
-                          style: GoogleFonts.spaceMono(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w700,
-                            color: colors.onPrimary,
-                          ),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        snapshot.hasData ? '${all.length}' : '–',
+                        style: GoogleFonts.sora(
+                          fontSize: 84,
+                          height: 1,
+                          letterSpacing: -5,
+                          fontWeight: FontWeight.w800,
+                          color: colors.onPrimary,
                         ),
-                        Text(
-                          'Memories in your vault',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            color: colors.onPrimary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Text(
+                      'Memories in your vault',
+                      style: GoogleFonts.sora(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.auto_awesome, color: colors.onPrimary, size: 22),
                 ],
               ),
             ),
@@ -289,7 +292,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DayRecapScreen())),
               icon: const Icon(Icons.calendar_today_outlined),
-              label: const Text('DayRecap · See & share your day'),
+              label: const Text('Day Recap'),
             ),
             const SizedBox(height: 6),
             OutlinedButton.icon(
@@ -824,3 +827,4 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
     );
   }
 }
+

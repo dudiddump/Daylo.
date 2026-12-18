@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../services/user_service.dart';
+import '../../services/social_service.dart';
 import '../../services/offline_plan.dart';
 import '../shared/offline_plan_picker.dart';
 import '../../services/gamification_service.dart';
@@ -71,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _profileStream = _userService.getUserProfile();
     _loadPlan();
     _avatarFuture = _userService.getProfilePicture();
+    unawaited(_syncPublicProfile());
     _completedStream = GamificationService().watchCompletedQuests();
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
       final nextDay = GameStats.dayNumber(DateTime.now());
@@ -82,6 +84,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _clock?.cancel();
     super.dispose();
+  }
+
+  Future<void> _syncPublicProfile() async {
+    try {
+      await SocialService().refreshDiscoverableProfile();
+    } catch (_) {
+      // The private profile remains usable offline; retry at the next login.
+    }
   }
 
   Future<void> _loadPlan() async {

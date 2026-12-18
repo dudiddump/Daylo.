@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/quest_service.dart';
 import '../../services/offline_plan.dart';
 import 'complete_quest_screen.dart';
+import 'quest_detail_screen.dart';
 import 'mini_drop_card.dart';
 import 'upcoming_shared_lore.dart';
 import '../friends/cast_screen.dart';
@@ -174,14 +175,17 @@ class _QuestsScreenState extends State<QuestsScreen> {
     if (result == null || !mounted) return;
 
     await runAction(() async {
-      await _service.addPersonalQuest(
+      final id = await _service.addPersonalQuest(
         title: result['title']!,
         description: result['description']!,
       );
 
       if (!mounted) return;
 
-      showMessage('New quest unlocked!');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('New quest unlocked!'),
+        action: SnackBarAction(label: 'See quest', onPressed: () { if (context.mounted) openQuestDetails(context, id); }),
+      ));
     });
   }
 
@@ -487,6 +491,12 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
           // ACCEPTED INFORMATION
           if (accepted && !completed) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: ink),
+              onPressed: () => openQuestDetails(context, 'daily_$_dayKey'),
+              child: const Text('See quest'),
+            ),
             const SizedBox(height: 12),
 
             Text(
@@ -1016,24 +1026,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
   }
 
   void showQuestDetails(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(
-      appBar: AppBar(title: const Text('Quest details')),
-      body: SafeArea(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _questsStream,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return const Center(child: Text('Could not load quest.'));
-          final docs = snapshot.data?.docs;
-          if (docs != null && !docs.any((q) => q.id == doc.id)) {
-            return const Center(child: Text('Quest removed.'));
-          }
-          final current = docs == null ? doc : docs.firstWhere((q) => q.id == doc.id);
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [buildQuestCard(current)],
-          );
-        },
-      )),
-    )));
+    openQuestDetails(context, doc.id);
   }
 
   // MAIN SCREEN

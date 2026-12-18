@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'user_service.dart';
@@ -31,72 +32,91 @@ class SocialService {
     return pair.join('_');
   }
 
-  Future<void> publishProfile() async {
-    final own = (await _db.collection('users').doc(uid).get()).data();
+  Future<Map<String, dynamic>> _publicFields() async {
+    final own = (await _db.collection('users').doc(uid)
+        .get(const GetOptions(source: Source.server))).data();
     final username = own?['username']?.toString().trim() ?? '';
     final name = (own?['fullName'] ?? username).toString().trim();
-    if (username.isEmpty ||
-        username.length > 80 ||
-        name.isEmpty ||
-        name.length > 80) {
+    if (username.isEmpty || username.length > 80 || name.isEmpty || name.length > 80) {
       throw StateError('Check your name and username in Me.');
     }
-    await profiles.doc(uid).set({
+    // Never publish an offline/stale avatar if the cloud request fails.
+    final bytes = await UserService().getProfilePicture(requireCloud: true);
+    final avatar = bytes == null || bytes.isEmpty ? null : await _thumbnail(bytes);
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      throw StateError('Sign in again.');
+    }
+    return {
       'username': username,
       'usernameLower': username.toLowerCase(),
       'name': name,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+      if (avatar != null) 'avatarBase64': avatar,
+    };
   }
 
-  Future<void> shareAvatar() async {
-    final bytes = await UserService().getProfilePicture();
-    if (bytes == null || bytes.isEmpty) {
-      throw StateError('Add a profile picture in Me first.');
-    }
+  Future<String> _thumbnail(Uint8List bytes) async {
+    // A maximum 96px thumbnail, not an original or a private storage URL.
     final original = await ui.instantiateImageCodec(bytes);
-    final frame = await original.getNextFrame();
-    final width = frame.image.width;
-    final height = frame.image.height;
-    frame.image.dispose();
-    original.dispose();
-    final scale = 96 / (width > height ? width : height);
-    final codec = await ui.instantiateImageCodec(
-      bytes,
-      targetWidth: (width * scale).round().clamp(1, 96).toInt(),
-      targetHeight: (height * scale).round().clamp(1, 96).toInt(),
-    );
+    late final int width, height;
     try {
-      final small = await codec.getNextFrame();
+      final frame = await original.getNextFrame();
       try {
-        final png = await small.image.toByteData(
-          format: ui.ImageByteFormat.png,
-        );
-        if (png == null) {
-          throw StateError('Could not create a profile thumbnail.');
-        }
-        final encoded = base64Encode(
-          png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
-        );
-        if (encoded.length > 60000) {
-          throw StateError('Profile thumbnail is too large.');
-        }
-        await profiles.doc(uid).update({
-          'avatarBase64': encoded,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+        width = frame.image.width;
+        height = frame.image.height;
       } finally {
-        small.image.dispose();
+        frame.image.dispose();
+      }
+    } finally {
+      original.dispose();
+    }
+    final scale = 96 / (width > height ? width : height);
+    final codec = await ui.instantiateImageCodec(bytes,
+      targetWidth: (width * scale).round().clamp(1, 96).toInt(),
+      targetHeight: (height * scale).round().clamp(1, 96).toInt());
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+        if (png == null) throw StateError('Could not create profile thumbnail.');
+        final encoded = base64Encode(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+        if (encoded.length > 60000) throw StateError('Profile thumbnail is too large.');
+        return encoded;
+      } finally {
+        frame.image.dispose();
       }
     } finally {
       codec.dispose();
     }
   }
 
-  Future<void> removeAvatar() => profiles.doc(uid).update({
-    'avatarBase64': FieldValue.delete(),
-    'updatedAt': FieldValue.serverTimestamp(),
-  });
+  Future<void> publishProfile() async {
+    final fields = await _publicFields();
+    await profiles.doc(uid).set({...fields, 'updatedAt': FieldValue.serverTimestamp()});
+  }
+
+  /// Refresh only an already-discoverable profile. Updating or removing a
+  /// private avatar never turns discoverability on.
+  Future<void> refreshDiscoverableProfile() async {
+    final ref = profiles.doc(uid);
+    final initial = await ref.get(const GetOptions(source: Source.server));
+    if (!initial.exists) return;
+    final fields = await _publicFields();
+    await _db.runTransaction((tx) async {
+      final current = (await tx.get(ref)).data();
+      if (current == null) return; // Hidden while the picture was loading.
+      if (current['updatedAt'] != initial.data()?['updatedAt']) {
+        // A newer profile update (or hide/re-enable) won the race.
+        return;
+      }
+      if (current['username'] == fields['username'] &&
+          current['usernameLower'] == fields['usernameLower'] &&
+          current['name'] == fields['name'] &&
+          current['avatarBase64'] == fields['avatarBase64']) return;
+      // Replacing (rather than merging) removes an old public thumbnail if
+      // the owner has removed their private profile picture.
+      tx.set(ref, {...fields, 'updatedAt': FieldValue.serverTimestamp()});
+    });
+  }
 
   Future<void> hideProfile() => profiles.doc(uid).delete();
 
@@ -234,3 +254,4 @@ class SocialService {
     });
   }
 }
+
