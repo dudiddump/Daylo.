@@ -1,12 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'local_photo_service.dart';
+import 'synced_photo_service.dart';
 
 class VaultService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final LocalPhotoService _photos = LocalPhotoService();
+  final LocalPhotoService _photos = SyncedPhotoService();
 
   static const moods = <String, String>{
     'exhausted': '😫 Tired',
@@ -54,7 +54,7 @@ class VaultService {
     });
   }
 
-  // Returns false if cloud deletion succeeded but local cleanup failed.
+  // Returns false if memory deletion succeeded but photo cleanup failed.
   Future<bool> deleteMemory(String canonId) async {
     final userId = uid;
     final ref = _events(userId).doc(canonId);

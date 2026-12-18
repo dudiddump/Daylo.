@@ -1,17 +1,16 @@
 import '../../core/theme/cherry_outline.dart';
 
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/theme_provider.dart';
 import '../../services/onboarding_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/user_service.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -110,18 +109,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> saveProfilePicture() async {
-    final user = _authService.currentUser;
-
-    if (user == null) return;
-
-    final prefs = await SharedPreferences.getInstance();
-
-    final key = 'daylo_avatar_${user.uid}';
-
     if (_profileImage != null) {
-      final encodedImage = base64Encode(_profileImage!);
-
-      await prefs.setString(key, encodedImage);
+      await UserService().setProfilePicture(_profileImage);
     }
   }
 

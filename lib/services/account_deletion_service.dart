@@ -1,4 +1,6 @@
 import 'timeline_import_service.dart';
+import 'cloud_photo_service.dart';
+import 'synced_photo_service.dart';
 import 'daylo_google_auth.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -129,6 +131,10 @@ class AccountDeletionService {
       }
       await batch.commit();
     }
+    progress('Removing private photos from the cloud...');
+    await verifyIdentity();
+    await SyncedPhotoService().stopBackgroundSync(uid);
+    await CloudPhotoService().deleteAll(uid);
     progress('Removing private quests and memories...');
     await _purge(profile.collection('canonEvents'));
     await _purge(profile.collection('dailyQuests'));
@@ -137,7 +143,6 @@ class AccountDeletionService {
     await _clearLocal(uid, email);
     await TimelineImportService.clear(uid);
     progress('Removing profile and authentication account...');
-    await verifyIdentity();
     // Keep a minimal lock/tombstone until a project admin removes it.
     // This avoids the current AuthGate signing out before Auth deletion.
     await profile.set({'deletionPending': true, 'onboardingCompleted': true});

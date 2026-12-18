@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -7,9 +6,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/onboarding_service.dart';
+import '../../services/user_service.dart';
 
 const dayloVibes = <String, String>{
   'nature': 'Nature & Outdoor',
@@ -188,12 +187,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       });
       if (_photoChanged) {
         try {
-          final prefs = await SharedPreferences.getInstance();
-          final key = 'daylo_avatar_$uid';
-          final ok = _photo == null
-              ? await prefs.remove(key)
-              : await prefs.setString(key, base64Encode(_photo!));
-          if (!ok) throw StateError('Local write failed');
+          await UserService().setProfilePicture(_photo);
         } catch (e) {
           debugPrint('Avatar save: $e');
           if (mounted) {
@@ -409,7 +403,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'Birthday and gender remain private. Photos stay on this device.',
+                        'Birthday and gender remain private. Photos sync privately across your devices.',
                         style: typography.bodySmall,
                       ),
                       const SizedBox(height: 24),

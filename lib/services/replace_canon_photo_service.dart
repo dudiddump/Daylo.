@@ -2,13 +2,13 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'local_photo_service.dart';
+import 'synced_photo_service.dart';
 
 class ReplaceCanonPhotoService {
   Future<void> replace(String canonId, Uint8List bytes) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) throw StateError('Sign in again.');
-    final photos = LocalPhotoService();
+    final photos = SyncedPhotoService();
     final events = FirebaseFirestore.instance
         .collection('users')
         .doc(uid)

@@ -44,7 +44,7 @@ class _ReplaceCanonPhotoButtonState extends State<ReplaceCanonPhotoButton> {
         builder: (ctx) => AlertDialog(
           title: const Text('Replace this photo?'),
           content: const Text(
-            'The new photo stays on this device. The quest and reward are unchanged.',
+            'The new photo syncs privately across your devices. The quest and reward are unchanged.',
           ),
           actions: [
             TextButton(

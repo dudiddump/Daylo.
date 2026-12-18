@@ -3,14 +3,14 @@ import 'dart:typed_data';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'local_photo_service.dart';
+import 'synced_photo_service.dart';
 
 class CanonService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  final LocalPhotoService _photoService = LocalPhotoService();
+  final LocalPhotoService _photoService = SyncedPhotoService();
 
   String get uid {
     final user = _auth.currentUser;
@@ -85,11 +85,11 @@ class CanonService {
       throw StateError('Quest is no longer active.');
     }
 
-    // GENERATE UNIQUE LOCAL PHOTO ID
+    // GENERATE UNIQUE PHOTO ID
 
     final photoId = userDocument.collection('canonEvents').doc().id;
 
-    // SAVE PHOTO LOCALLY FIRST
+    // UPLOAD PHOTO BEFORE SAVING FIRESTORE METADATA
 
     await _photoService.savePhoto(uid: userId, photoId: photoId, bytes: photo);
 
@@ -169,6 +169,8 @@ class CanonService {
 
           'photoId': photoId,
 
+          // Preserve the existing Firestore rule-compatible metadata.
+          // The photo service now uses private cloud storage plus a local cache.
           'photoStorage': 'local',
 
           'completedAt': FieldValue.serverTimestamp(),
@@ -187,7 +189,7 @@ class CanonService {
         });
       });
     } catch (_) {
-      // CHECK SERVER BEFORE REMOVING LOCAL PHOTO
+      // CHECK SERVER BEFORE REMOVING PHOTO
 
       try {
         final saved = await canonDocument.get(

@@ -1,0 +1,4 @@
+[functions.daylo-photos]
+# This function validates Firebase tokens itself before using the server-side
+# Storage client. Do not remove the verification in index.ts.
+verify_jwt = false

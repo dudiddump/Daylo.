@@ -390,7 +390,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
   }
 }
 
-// Local photo loader. Its Future is cached across rebuilds.
+// Private cloud photo loader with an offline cache. Its Future is cached across rebuilds.
 class CanonPhoto extends StatefulWidget {
   final String photoId;
   final BoxFit fit;
@@ -437,7 +437,7 @@ class _CanonPhotoState extends State<CanonPhoto> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Photo unavailable on this device',
+                'Photo unavailable. Try again online.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11),
               ),
@@ -510,7 +510,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Delete this memory?'),
         content: const Text(
-          'This removes the LoreCard and its photo on this device. Your quest stays completed. This cannot be undone.',
+          'This removes the LoreCard and its private photo. Your quest stays completed. This cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -532,7 +532,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
       _message(
         cleaned
             ? 'Memory deleted.'
-            : 'Memory deleted. Local photo cleanup failed.',
+            : 'Memory deleted. Photo cleanup will retry when you reopen DAYLO.',
       );
       Navigator.of(context).pop();
     } catch (e) {

@@ -36,7 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       try {
         avatar = await widget.avatarFuture;
       } catch (_) {
-        /* Allow editing metadata even if local photo fails. */
+        /* Allow editing metadata even if the photo fails to load. */
       }
       if (!mounted) return;
       final saved = await Navigator.of(context).push<bool>(

@@ -635,7 +635,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
 
                     const SizedBox(height: 28),
 
-                    // LOCAL STORAGE INFO
+                    // PRIVATE CLOUD STORAGE INFO
                     Container(
                       padding: const EdgeInsets.all(14),
 
@@ -661,8 +661,8 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
 
                           Expanded(
                             child: Text(
-                              'Your photo is stored '
-                              'on this device. '
+                              'Your photo syncs privately '
+                              'across your devices. '
                               'Your memories are '
                               'private by default.',
 
