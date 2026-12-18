@@ -3,14 +3,38 @@ import 'package:flutter/foundation.dart' show compute;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
 class TimelineImportService {
   static String key(String uid) => 'daylo_timeline_summary_$uid';
   static const _maxBytes = 25 * 1024 * 1024;
+  static const boxName = 'daylo_timeline_summaries';
+
+  static Future<Box<String>> _box() async {
+    if (Hive.isBoxOpen(boxName)) {
+      return Hive.box<String>(boxName);
+    }
+    await Hive.initFlutter();
+    return Hive.openBox<String>(boxName);
+  }
+
   static Future<Map<String, int>?> read(String uid) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(key(uid));
+    String? raw;
+    var hiveUnavailable = false;
+    try {
+      raw = (await _box()).get(key(uid));
+    } catch (_) {
+      hiveUnavailable = true;
+      // Older installations can still read their previous local summary.
+    }
     if (raw == null) {
+      final prefs = await SharedPreferences.getInstance();
+      raw = prefs.getString(key(uid));
+    }
+    if (raw == null) {
+      if (hiveUnavailable) {
+        throw StateError('Could not open local Timeline storage.');
+      }
       return null;
     }
     final value = jsonDecode(raw) as Map<String, dynamic>;
@@ -103,22 +127,29 @@ class TimelineImportService {
   }
 
   static Future<void> save(String uid, Map<String, int> summary) async {
-    final prefs = await SharedPreferences.getInstance();
+    final box = await _box();
     final encoded = jsonEncode(summary);
-    await prefs.setString(key(uid), encoded);
-    // Verify the persisted browser/device value, rather than relying on
-    // plugin-specific bool return semantics.
-    await prefs.reload();
-    if (prefs.getString(key(uid)) != encoded) {
+    await box.put(key(uid), encoded);
+    if (box.get(key(uid)) != encoded) {
       throw StateError('Could not save summary to device storage.');
+    }
+    // The new copy is saved. Removing the outdated legacy copy is best effort.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(key(uid));
+    } catch (_) {
+      // Never report a successful Hive write as failed due to legacy cleanup.
     }
   }
 
   static Future<void> clear(String uid) async {
+    // Remove both versions so an older summary cannot reappear.
     final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.remove(key(uid))) {
-      throw StateError('Could not clear summary.');
+    if (prefs.containsKey(key(uid)) && !await prefs.remove(key(uid))) {
+      throw StateError('Could not clear legacy summary.');
     }
+    final box = await _box();
+    await box.delete(key(uid));
   }
 }
 

@@ -91,7 +91,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
     } catch (e) {
       debugPrint('Timeline ${saving ? "save" : "read"} failed: ${e.runtimeType}');
       _message(saving
-          ? 'JSON read successfully, but device storage failed. Your previous summary is kept if available.'
+          ? 'JSON read successfully, but local storage failed. Try again or check your browser storage settings.'
           : 'Could not open the selected JSON. Check the file and try again.');
     } finally {
       if (mounted) {
