@@ -27,7 +27,7 @@ class UserService {
   // GET USER PROFILE
 
   Stream<DocumentSnapshot<Map<String, dynamic>>> getUserProfile() {
-    return _firestore.collection('users').doc(uid).snapshots();
+    return _firestore.collection('users').doc(uid).snapshots(includeMetadataChanges: true);
   }
 
   // The private cloud avatar is authoritative across devices.

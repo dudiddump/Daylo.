@@ -158,128 +158,93 @@ class _FootprintScreenState extends State<FootprintScreen> {
   String _normal(String text) =>
       text.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
 
-  Widget _importedVisits() => FutureBuilder<Map<String, int>?>(
-    future: _timeline,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const Padding(
-          padding: EdgeInsets.only(bottom: 16),
-          child: LinearProgressIndicator(),
-        );
-      }
-      final data = snapshot.data;
-      if (snapshot.hasError || data == null) {
-        return const SizedBox.shrink();
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Google Maps Timeline',
-            style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _stat('Places visited', data['places']!, Icons.place_outlined),
-              const SizedBox(width: 10),
-              _stat('Total visits', data['visits']!, Icons.explore_outlined),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text('Imported history · Saved on this device',
-            style: Theme.of(context).textTheme.bodySmall),
-          if ((data['unidentified'] ?? 0) > 0)
-            Text('${data['unidentified']} visits without a place ID',
-              style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 24),
-        ],
-      );
-    },
-  );
-
-  Widget _visits(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  List<List<Map<String, dynamic>>> _groups(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
     final groups = <String, List<Map<String, dynamic>>>{};
-    var missing = 0;
     for (final doc in docs) {
       final data = doc.data();
-      final location = (data['location'] ?? '').toString().trim();
-      if (location.isEmpty) {
-        missing++;
-        continue;
-      }
+      final location = data['location']?.toString().trim() ?? '';
+      if (location.isEmpty) continue;
       final id = data['placeId']?.toString().trim() ?? '';
       final key = id.isEmpty ? 'name:${_normal(location)}' : 'id:$id';
       (groups[key] ??= []).add(data);
     }
-    final total = docs.length - missing;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('DAYLO visits', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            _stat('Places visited', groups.length, Icons.place_outlined),
-            const SizedBox(width: 10),
-            _stat('Total visits', total, Icons.explore_outlined),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Visits from your LoreCards. These are kept separate from Google Maps to avoid counting the same visit twice. $missing memories have no location.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Recently visited on DAYLO',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 10),
-        if (groups.isEmpty)
-          _panel(
-            const Text(
-              'No places yet. Add a place name when you Make it Canon or edit a LoreCard.',
-            ),
-          ),
-        for (final group in groups.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _panel(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    (group.first['location'] ?? '').toString(),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Text(
-                    '${group.length} ${group.length == 1 ? 'visit' : 'visits'}',
-                  ),
-                  Wrap(
-                    spacing: 10,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () =>
-                            _maps((group.first['placeMapsQuery'] ?? group.first['location']).toString()),
-                        icon: const Icon(Icons.map_outlined),
-                        label: const Text('Open Maps'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _maps(
-                          (group.first['placeMapsQuery'] ?? group.first['location']).toString(),
-                          directions: true,
-                        ),
-                        icon: const Icon(Icons.directions_outlined),
-                        label: const Text('Directions'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
+    return groups.values.toList();
+  }
+
+  Widget _placeRow(List<Map<String, dynamic>> group) {
+    final label = group.first['location'].toString();
+    final query = (group.first['placeMapsQuery'] ?? label).toString();
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.place_outlined),
+      title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text('${group.length} ${group.length == 1 ? 'visit' : 'visits'}'),
+      onTap: () => _maps(query),
+      trailing: IconButton(
+        tooltip: 'Directions',
+        onPressed: () => _maps(query, directions: true),
+        icon: const Icon(Icons.directions_outlined),
+      ),
     );
   }
+
+  Widget _recent(List<List<Map<String, dynamic>>> groups) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(children: [
+        Expanded(child: Text('Recently visited',
+          style: Theme.of(context).textTheme.titleLarge)),
+        if (groups.length > 3)
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('DAYLO visited places')),
+                body: SafeArea(child: ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: groups.map(_placeRow).toList(),
+                )),
+              ),
+            )),
+            child: const Text('See all'),
+          ),
+      ]),
+      if (groups.isEmpty)
+        const Text('Add a location when you Make it Canon.')
+      else
+        _panel(Column(children: groups.take(3).map(_placeRow).toList())),
+    ],
+  );
+
+  Widget _manage(AsyncSnapshot<Map<String, int>?> timeline) => _panel(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Google Maps Timeline', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(timeline.hasError
+          ? 'Could not read saved summary.'
+          : timeline.data == null
+              ? 'Import Timeline JSON (up to 25 MB).'
+              : 'Imported · saved on this device.',
+          style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _import,
+          icon: const Icon(Icons.file_upload_outlined),
+          label: const Text('Import Timeline JSON'),
+        ),
+        if (timeline.data != null)
+          TextButton(onPressed: _busy ? null : _clear,
+            child: const Text('Clear imported summary')),
+        if (_busy) const LinearProgressIndicator(),
+        Text('No location tracking or LorePoints from imports.',
+          style: Theme.of(context).textTheme.bodySmall),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -288,79 +253,57 @@ class _FootprintScreenState extends State<FootprintScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            controller: _scrollController,
-            padding: const EdgeInsets.all(24),
-            children: [
-              Text(
-                'The Footprint.',
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text('Every little adventure leaves a mark.'),
-              const SizedBox(height: 24),
-              _importedVisits(),
-              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: _events,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return _panel(const Text('Could not load your visits.'));
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  return _visits(snapshot.data!.docs);
-                },
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Manage Timeline import',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              _panel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _events,
+            builder: (context, events) => FutureBuilder<Map<String, int>?>(
+              future: _timeline,
+              builder: (context, timeline) {
+                final groups = _groups(events.data?.docs ??
+                  <QueryDocumentSnapshot<Map<String, dynamic>>>[]);
+                final visits = groups.fold<int>(0, (n, g) => n + g.length);
+                final imported = timeline.connectionState == ConnectionState.done &&
+                  !timeline.hasError ? timeline.data : null;
+                final ready = events.hasData && !events.hasError;
+                return ListView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(20),
                   children: [
-                    const Text(
-                      'Import a semantic Timeline JSON export (up to 25 MB). Only the summary is saved on this device. No LorePoints or automatic location tracking.',
-                    ),
-                    const SizedBox(height: 10),
-                    FutureBuilder<Map<String, int>?>(
-                      future: _timeline,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState != ConnectionState.done) {
-                          return const LinearProgressIndicator();
-                        }
-                        if (snapshot.hasError) {
-                          return const Text('Could not read saved summary.');
-                        }
-                        final data = snapshot.data;
-                        if (data == null) {
-                          return const Text('No imported summary.');
-                        }
-                        return const Text('Timeline imported. Your stats are shown above.');
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : _import,
-                      icon: const Icon(Icons.file_upload_outlined),
-                      label: const Text('Import Timeline JSON'),
-                    ),
-                    TextButton(
-                      onPressed: _busy ? null : _clear,
-                      child: const Text('Clear imported summary'),
-                    ),
-                    if (_busy) const LinearProgressIndicator(),
+                    Text(imported != null ? 'Google Maps history' : 'DAYLO visits',
+                      style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    if (imported != null || ready)
+                      Row(children: [
+                        _stat('Places visited', imported?['places'] ?? groups.length,
+                          Icons.place_outlined),
+                        const SizedBox(width: 10),
+                        _stat('Total visits', imported?['visits'] ?? visits,
+                          Icons.explore_outlined),
+                      ])
+                    else if (events.hasError)
+                      const Text('Could not load your visits.')
+                    else
+                      const LinearProgressIndicator(),
+                    if (imported != null && ready) ...[
+                      const SizedBox(height: 8),
+                      Text('DAYLO · ${groups.length} places · $visits visits',
+                        style: Theme.of(context).textTheme.titleSmall),
+                      Text('Separate sources, to avoid duplicate visits.',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                    if ((imported?['unidentified'] ?? 0) > 0)
+                      Text('${imported!['unidentified']} imported visits without a place ID',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 16),
+                    _manage(timeline),
+                    const SizedBox(height: 20),
+                    if (ready) _recent(groups),
                   ],
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
         ),
       ),
     ),
   );
 }
-

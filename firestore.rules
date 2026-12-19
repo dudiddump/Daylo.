@@ -24,12 +24,6 @@ service cloud.firestore {
           && d.placeMapsQuery is string && d.placeMapsQuery.size() <= 128
           && d.placeMapsQuery.matches('^-?[0-9]{1,3}([.][0-9]+)?([eE][+-]?[0-9]+)?,-?[0-9]{1,3}([.][0-9]+)?([eE][+-]?[0-9]+)?$'));
     }
-    function validPlaceEdit(old, next) {
-      return (next.location == old.location
-          && !next.diff(old).affectedKeys().hasAny(['placeId', 'placeMapsQuery']))
-        || (next.location != old.location
-          && !next.keys().hasAny(['placeId', 'placeMapsQuery']));
-    }
     function signedIn() { return request.auth != null; }
     function userPath(id) { return /databases/$(database)/documents/users/$(id); }
     function activeAccount(id) {
@@ -112,12 +106,14 @@ service cloud.firestore {
     }
     function validPlan(d) {
       return d.keys().hasAll(['members','sender','receiver','friendshipId','title','location','description','scheduledAt','status','senderDone','receiverDone','createdAt','updatedAt'])
-        && d.keys().hasOnly(['members','sender','receiver','friendshipId','title','location','description','scheduledAt','status','senderDone','receiverDone','createdAt','updatedAt'])
+        && d.keys().hasOnly(['members','sender','receiver','friendshipId','title','location','description','scheduledAt','status','senderDone','receiverDone','createdAt','updatedAt','endsAt','placeId','placeMapsQuery'])
         && validPair(d) && d.friendshipId == pairKey(d)
         && d.title is string && d.title.size() > 0 && d.title.size() <= 80
         && d.location is string && d.location.size() <= 100
         && d.description is string && d.description.size() <= 300
         && d.scheduledAt is timestamp && d.scheduledAt > request.time
+        && (!d.keys().hasAny(['endsAt']) || (d.endsAt is timestamp && d.endsAt > d.scheduledAt))
+        && validPlaceFields(d)
         && d.status == 'pending' && d.senderDone == false && d.receiverDone == false
         && d.createdAt == request.time && d.updatedAt == request.time
         && exists(friendshipPath(d.friendshipId))
@@ -137,7 +133,7 @@ service cloud.firestore {
             && !(resource.data.senderDone == true && resource.data.receiverDone == true)
             && request.resource.data.status == 'cancelled'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']))
-          || (activeAccount(request.auth.uid) && resource.data.status == 'accepted' && request.time >= resource.data.scheduledAt && (
+          || (activeAccount(request.auth.uid) && resource.data.status == 'accepted' && request.time >= resource.data.get('endsAt', resource.data.scheduledAt) && (
             (request.auth.uid == resource.data.sender && resource.data.senderDone == false
               && request.resource.data.senderDone == true
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['senderDone','updatedAt']))
@@ -150,7 +146,7 @@ service cloud.firestore {
     }
     function validGroup(d) {
       return d.keys().hasAll(['members','organizer','accepted','done','title','location','description','scheduledAt','status','createdAt','updatedAt'])
-        && d.keys().hasOnly(['members','organizer','accepted','done','title','location','description','scheduledAt','status','createdAt','updatedAt'])
+        && d.keys().hasOnly(['members','organizer','accepted','done','title','location','description','scheduledAt','status','createdAt','updatedAt','endsAt','placeId','placeMapsQuery'])
         && d.organizer == request.auth.uid && d.members is list
         && d.members.size() >= 3 && d.members.size() <= 4
         && d.members.toSet().size() == d.members.size() && d.members[0] == request.auth.uid
@@ -161,6 +157,8 @@ service cloud.firestore {
         && d.location is string && d.location.size() <= 100
         && d.description is string && d.description.size() <= 300
         && d.scheduledAt is timestamp && d.scheduledAt > request.time
+        && (!d.keys().hasAny(['endsAt']) || (d.endsAt is timestamp && d.endsAt > d.scheduledAt))
+        && validPlaceFields(d)
         && d.status == 'open' && d.createdAt == request.time && d.updatedAt == request.time;
     }
     function appendSelf(old, next) {
@@ -168,39 +166,70 @@ service cloud.firestore {
         && next.size() == old.size() + 1 && next.toSet().size() == next.size()
         && next.hasAll(old) && request.auth.uid in next;
     }
+    function groupAttendees(d) {
+      return d.get('attendees', d.members);
+    }
+    function groupComplete(d) {
+      return d.done.hasAll(groupAttendees(d));
+    }
+    function validAttendanceProposal(old, next) {
+      return !old.keys().hasAny(['attendees']) && !groupComplete(old)
+        && next.attendees is list && next.attendees.size() >= 2
+        && next.attendees.toSet().size() == next.attendees.size()
+        && old.members.hasAll(next.attendees) && old.accepted.hasAll(next.attendees)
+        && request.auth.uid in next.attendees && next.attendees.hasAll(old.done)
+        && (appendSelf(old.done, next.done)
+          || (request.auth.uid in old.done && next.done == old.done))
+        && next.diff(old).affectedKeys().hasOnly(['attendees','done','updatedAt']);
+    }
     match /groupPlans/{id} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow create: if signedIn() && activeAccount(request.auth.uid) && id.matches('g_[A-Za-z0-9]+') && validGroup(request.resource.data);
       allow update: if signedIn() && request.auth.uid in resource.data.members
         && resource.data.status == 'open' && request.resource.data.updatedAt == request.time && (
-          (activeAccount(request.auth.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted','updatedAt'])
+          (activeAccount(request.auth.uid) && !resource.data.keys().hasAny(['attendees'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted','updatedAt'])
             && appendSelf(resource.data.accepted,request.resource.data.accepted))
-          || (activeAccount(request.auth.uid) && resource.data.accepted.hasAll(resource.data.members)
-            && request.time >= resource.data.scheduledAt
+          || (activeAccount(request.auth.uid)
+            && request.time >= resource.data.get('endsAt', resource.data.scheduledAt)
+            && validAttendanceProposal(resource.data, request.resource.data))
+          || (activeAccount(request.auth.uid)
+            && request.time >= resource.data.get('endsAt', resource.data.scheduledAt)
+            && request.auth.uid in groupAttendees(resource.data)
+            && resource.data.accepted.hasAll(groupAttendees(resource.data))
+            && (resource.data.keys().hasAny(['attendees']) || !resource.data.keys().hasAny(['endsAt']))
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done','updatedAt'])
             && appendSelf(resource.data.done,request.resource.data.done))
-          || (!resource.data.done.hasAll(resource.data.members) && request.resource.data.status == 'cancelled'
+          || (!groupComplete(resource.data) && request.auth.uid in groupAttendees(resource.data)
+            && request.resource.data.status == 'cancelled'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']))
         );
       allow delete: if false;
     }
+    function sharedQuestFields(d, p) {
+      return d.title == p.title && d.description == p.description
+        && d.plannedLocation == p.location
+        && request.time >= p.get('endsAt', p.scheduledAt)
+        && (!d.keys().hasAny(['scheduledAt']) || d.scheduledAt == p.scheduledAt)
+        && d.get('endsAt', null) == p.get('endsAt', null)
+        && d.get('plannedPlaceId', null) == p.get('placeId', null)
+        && d.get('mapsQuery', null) == p.get('placeMapsQuery', null);
+    }
     function validGroupQuest(userId,questId,d) {
+      return d.source == 'sharedLore' && d.sharedPlanId is string
+        && d.sharedPlanId.matches('g_[A-Za-z0-9]+')
+        && validGroupQuestPlan(userId,questId,d);
+    }
+    function validGroupQuestPlan(userId,questId,d) {
+      let p = get(groupPath(d.sharedPlanId)).data;
       return d.keys().hasAll(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt'])
-        && d.keys().hasOnly(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt','scheduledAt'])
+        && d.keys().hasOnly(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt','scheduledAt','endsAt','plannedPlaceId','mapsQuery'])
         && d.source == 'sharedLore' && d.sharedPlanId is string && d.sharedPlanId.matches('g_[A-Za-z0-9]+')
         && questId == 'shared_' + d.sharedPlanId && d.status == 'active' && d.category == 'social' && d.createdAt == request.time
-        && exists(groupPath(d.sharedPlanId)) && userId in get(groupPath(d.sharedPlanId)).data.members
-        && get(groupPath(d.sharedPlanId)).data.status == 'open'
-        && get(groupPath(d.sharedPlanId)).data.accepted.hasAll(get(groupPath(d.sharedPlanId)).data.members)
-        && get(groupPath(d.sharedPlanId)).data.done.hasAll(get(groupPath(d.sharedPlanId)).data.members)
-        && d.people == get(groupPath(d.sharedPlanId)).data.members.size()
-        && d.title == get(groupPath(d.sharedPlanId)).data.title
-        && d.description == get(groupPath(d.sharedPlanId)).data.description
-        && d.plannedLocation == get(groupPath(d.sharedPlanId)).data.location
-        && request.time >= get(groupPath(d.sharedPlanId)).data.scheduledAt
-        && (!d.keys().hasAny(['scheduledAt'])
-          || (d.scheduledAt is timestamp
-            && d.scheduledAt == get(groupPath(d.sharedPlanId)).data.scheduledAt));
+        && p.status == 'open' && userId in groupAttendees(p)
+        && p.accepted.hasAll(groupAttendees(p)) && groupComplete(p)
+        && d.people == groupAttendees(p).size()
+        && sharedQuestFields(d, p);
     }
     function validDailyClaim(userId,questId,d) {
       return d.source == 'dayDrop' && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
@@ -214,23 +243,20 @@ service cloud.firestore {
         && d.category == get(dailyPath(userId,d.date)).data.category;
     }
     function validSharedQuest(userId, questId, d) {
+      return d.source == 'sharedLore' && d.sharedPlanId is string
+        && !d.sharedPlanId.matches('g_.*')
+        && validSharedQuestPlan(userId,questId,d);
+    }
+    function validSharedQuestPlan(userId, questId, d) {
+      let p = get(planPath(d.sharedPlanId)).data;
       return d.keys().hasAll(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt'])
-        && d.keys().hasOnly(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt','scheduledAt'])
+        && d.keys().hasOnly(['title','description','plannedLocation','source','category','sharedPlanId','people','status','createdAt','scheduledAt','endsAt','plannedPlaceId','mapsQuery'])
         && d.source == 'sharedLore' && d.sharedPlanId is string && !d.sharedPlanId.matches('g_.*')
         && questId == 'shared_' + d.sharedPlanId && d.status == 'active'
         && d.category == 'social' && d.people == 2 && d.createdAt == request.time
-        && exists(planPath(d.sharedPlanId))
-        && userId in get(planPath(d.sharedPlanId)).data.members
-        && get(planPath(d.sharedPlanId)).data.status == 'accepted'
-        && get(planPath(d.sharedPlanId)).data.senderDone == true
-        && get(planPath(d.sharedPlanId)).data.receiverDone == true
-        && d.title == get(planPath(d.sharedPlanId)).data.title
-        && d.description == get(planPath(d.sharedPlanId)).data.description
-        && d.plannedLocation == get(planPath(d.sharedPlanId)).data.location
-        && request.time >= get(planPath(d.sharedPlanId)).data.scheduledAt
-        && (!d.keys().hasAny(['scheduledAt'])
-          || (d.scheduledAt is timestamp
-            && d.scheduledAt == get(planPath(d.sharedPlanId)).data.scheduledAt));
+        && userId in p.members && p.status == 'accepted'
+        && p.senderDone == true && p.receiverDone == true
+        && sharedQuestFields(d, p);
     }
     function validMiniQuest(userId, questId, d) {
       return d.keys().hasAll(['title','description','source','category','dailyDate','status','people','duration','minCost','maxCost','createdAt'])
@@ -347,7 +373,6 @@ service cloud.firestore {
         allow update: if isOwner(userId) && activeAccount(userId)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['location', 'story', 'mood', 'photoId', 'updatedAt', 'placeId', 'placeMapsQuery'])
-          && validPlaceEdit(resource.data, request.resource.data)
           && validPlaceFields(request.resource.data)
           && request.resource.data.photoId is string
           && request.resource.data.photoId.size() > 0

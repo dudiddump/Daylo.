@@ -1,5 +1,8 @@
+import 'dart:async';
+import '../../services/geoapify_places_service.dart';
+import '../../services/shared_lore_state.dart';
+import '../shared/shared_plan_fields.dart';
 import '../quests/quest_detail_screen.dart';
-import 'group_lore_screen.dart';
 
 import 'dart:convert';
 
@@ -40,11 +43,16 @@ class _CastScreenState extends State<CastScreen> {
       <String, Stream<DocumentSnapshot<Map<String, dynamic>>>>{};
   List<SocialDoc> _results = [];
   bool _busy = false, _searched = false;
+  bool _showAllDuoFriends = false;
+  Timer? _scheduleTimer;
   late bool _showPlans = widget.showPlans;
 
   @override
   void initState() {
     super.initState();
+    _scheduleTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _showPlans) setState(() {});
+    });
     final friend = widget.initialFriend;
     if (friend != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -57,6 +65,7 @@ class _CastScreenState extends State<CastScreen> {
 
   @override
   void dispose() {
+    _scheduleTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -67,16 +76,19 @@ class _CastScreenState extends State<CastScreen> {
     }
   }
 
-  Future<void> act(Future<void> Function() action, [String? success]) async {
+  Future<bool> act(Future<void> Function() action, [String? success]) async {
     if (_busy) {
-      return;
+      return false;
     }
     setState(() => _busy = true);
     try {
-      await action();
+      await action().timeout(const Duration(seconds: 20));
       if (success != null) {
         message(success);
       }
+      return true;
+    } on TimeoutException {
+      message('Connection is slow. Check the plan status before retrying.');
     } on FirebaseException catch (e) {
       message(
         'Firestore: ${e.code}. Check connection, Rules or existing request.',
@@ -92,6 +104,7 @@ class _CastScreenState extends State<CastScreen> {
         setState(() => _busy = false);
       }
     }
+    return false;
   }
 
   Future<void> search() async {
@@ -135,74 +148,90 @@ class _CastScreenState extends State<CastScreen> {
   String other(Map<String, dynamic> data) =>
       (data['sender'] == _service.uid ? data['receiver'] : data['sender'])
           .toString();
-  Widget person(
-    String id,
-  ) => StreamBuilder<Map<String, dynamic>?>(
+  MemoryImage? _photo(Map<String, dynamic>? data) {
+    final encoded = data?['avatarBase64'];
+    if (encoded is String && encoded.isNotEmpty && encoded.length <= 60000) {
+      try { return MemoryImage(base64Decode(encoded)); } catch (_) {}
+    }
+    return null;
+  }
+
+  Widget _avatar(Map<String, dynamic>? data, {double radius = 18}) {
+    final photo = _photo(data);
+    final name = (data?['name'] ?? data?['username'] ?? '').toString();
+    return CircleAvatar(radius: radius, backgroundImage: photo,
+      child: photo == null ? Text(name.isEmpty ? '?' : name.substring(0, 1).toUpperCase()) : null);
+  }
+
+  void _openPerson(String id) {
+    final stream = _service.watchPerson(id);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('The Cast')),
+        body: SafeArea(child: StreamBuilder<Map<String, dynamic>?>(
+          stream: stream,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data == null) {
+              return Center(child: Text(snapshot.hasError ? 'Unable to load profile. Check Firebase Rules.'
+                : snapshot.connectionState == ConnectionState.waiting ? 'Loading profile…'
+                : 'Profile unavailable. Ask this friend to refresh their Cast identity.'));
+            }
+            final name = (data['name'] ?? data['username'] ?? 'Cast member').toString();
+            return ListView(padding: const EdgeInsets.all(20), children: [
+              Center(child: _avatar(data, radius: 48)),
+              const SizedBox(height: 16),
+              Text(name, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
+              Text('@${data['username'] ?? ''}', textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              Row(children: [
+                Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
+                  const Icon(Icons.auto_awesome),
+                  Text(data['level']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
+                  const Text('Level'),
+                ])))),
+                const SizedBox(width: 10),
+                Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
+                  const Icon(Icons.emoji_events_outlined),
+                  Text(data['canonCount']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
+                  const Text('Canon Events'),
+                ])))),
+              ]),
+              if (data['level'] == null || data['canonCount'] == null)
+                const Text('Progress is not synced yet. Ask this friend to refresh their Cast identity.', textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(data['discoverable'] == true ? 'Discoverable profile' : 'Hidden from search',
+                textAlign: TextAlign.center),
+            ]);
+          },
+        )),
+      ),
+    ));
+  }
+
+  Widget person(String id, {bool create = false}) => StreamBuilder<Map<String, dynamic>?>(
     stream: _profiles.putIfAbsent(id, () => _service.watchPerson(id)),
     builder: (context, snap) {
       final data = snap.data;
-      if (data == null) {
-        return Text(snap.connectionState == ConnectionState.waiting ? 'Loading cast member…' : 'Profile not synced yet');
-      }
-      final username = data['username']?.toString() ?? '';
-      final name = data['name']?.toString() ?? username;
-      final initial = name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
-      MemoryImage? photo;
-      final encoded = data['avatarBase64'];
-      if (encoded is String && encoded.isNotEmpty && encoded.length <= 60000) {
-        try {
-          photo = MemoryImage(base64Decode(encoded));
-        } catch (_) {
-          photo = null;
-        }
-      }
+      final name = (data?['name'] ?? data?['username'] ??
+        (snap.connectionState == ConnectionState.waiting ? 'Loading profile…' : 'Profile unavailable')).toString();
       return ListTile(
+        dense: true,
         contentPadding: EdgeInsets.zero,
-        leading: CircleAvatar(
-          backgroundImage: photo,
-          child: photo == null ? Text(initial) : null,
+        leading: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => _openPerson(id),
+          child: _avatar(data),
         ),
-        title: Text(name, style: Theme.of(context).textTheme.titleMedium),
-        subtitle: Text('@$username'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('The Cast')),
-            body: SafeArea(child: Center(child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  Center(child: CircleAvatar(radius: 48, backgroundImage: photo,
-                    child: photo == null ? Text(initial, style: const TextStyle(fontSize: 32)) : null)),
-                  const SizedBox(height: 16),
-                  Text(name, textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium),
-                  Text('@$username', textAlign: TextAlign.center),
-                  const SizedBox(height: 24),
-                  Row(children: [
-                    Expanded(child: panel(Column(children: [
-                      Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(height: 8),
-                      Text(data['level']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
-                      const Text('Level'),
-                    ]))),
-                    const SizedBox(width: 10),
-                    Expanded(child: panel(Column(children: [
-                      Icon(Icons.emoji_events_outlined, color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(height: 8),
-                      Text(data['canonCount']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
-                      const Text('Canon Events'),
-                    ]))),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(data['discoverable'] == true ? 'Discoverable profile' : 'Hidden from search',
-                    textAlign: TextAlign.center),
-                ],
-              ),
-            ))),
-          ),
-        )),
+        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: data?['username'] != null ? Text('@${data!['username']}') :
+          (snap.hasError ? const Text('Check connection or Rules') : null),
+        trailing: create ? IconButton(
+          tooltip: 'Create SharedLore',
+          onPressed: _busy ? null : () => createPlan(id),
+          icon: const Icon(Icons.add_circle_outline),
+        ) : const Icon(Icons.chevron_right, size: 18),
+        onTap: create ? null : () => _openPerson(id),
       );
     },
   );
@@ -251,6 +280,8 @@ class _CastScreenState extends State<CastScreen> {
         location: draft.location,
         description: draft.description,
         date: draft.date,
+        end: draft.end,
+        place: draft.place,
       ),
       'SharedLore invitation sent!',
     );
@@ -340,11 +371,20 @@ class _CastScreenState extends State<CastScreen> {
                 onPressed: _busy
                     ? null
                     : () =>
-                          act(visible ? _service.refreshDiscoverableProfile : _service.publishProfile, 'Public profile saved.'),
+                          act(() async {
+                            await _service.syncOwnIdentity();
+                            if (visible) {
+                              await _service.refreshDiscoverableProfile();
+                            } else {
+                              await _service.publishProfile();
+                            }
+                          }, 'Public profile saved.'),
                 child: Text(
                   visible ? 'Refresh public profile' : 'Make me discoverable',
                 ),
               ),
+              TextButton(onPressed: _busy ? null : () => act(_service.syncOwnIdentity, 'Cast identity and progress synced.'),
+                child: const Text('Sync my Cast identity')),
               if (visible)
                 TextButton(
                   onPressed: _busy
@@ -447,9 +487,10 @@ class _CastScreenState extends State<CastScreen> {
     final myDone = data[sender ? 'senderDone' : 'receiverDone'] == true;
     final stamp = data['scheduledAt'];
     final date = stamp is Timestamp ? stamp.toDate().toLocal() : null;
-    final dateLabel = date == null
-        ? 'Date unavailable'
-        : '${date.day}/${date.month}/${date.year}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    final end = sharedLoreEnd(data)?.toLocal();
+    final dateLabel = date == null ? 'Date unavailable'
+        : sharedScheduleLabel(context, date, data['endsAt'] == null ? null : end);
+    final ended = sharedLoreEnded(data, DateTime.now());
     return panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -469,9 +510,9 @@ class _CastScreenState extends State<CastScreen> {
           const SizedBox(height: 12),
           Text(
             bothDone
-                ? 'Both confirmed!'
+                ? 'Completed · ready to make it Canon'
                 : accepted
-                ? 'Accepted · ${myDone ? "You confirmed" : "Awaiting your confirmation"}'
+                ? (myDone ? 'Waiting for your friend to confirm' : !ended ? 'Upcoming' : data['senderDone'] == true || data['receiverDone'] == true ? 'Confirm your attendance' : 'Ready to complete')
                 : pending
                 ? sender
                       ? 'Invitation sent'
@@ -493,18 +534,19 @@ class _CastScreenState extends State<CastScreen> {
               onPressed: _busy
                   ? null
                   : () async {
-                      if (date == null || DateTime.now().isBefore(date)) {
-                        message('Confirm after the scheduled activity begins.');
+                      if (!sharedLoreEnded(data, DateTime.now())) {
+                        message('Confirm after the scheduled end time.');
                         return;
                       }
                       if (await confirm(
-                        'Activity done?',
-                        'Confirm only after you have actually joined the activity.',
+                        'Confirm attendance?',
+                        'Did you and your friend both attend? Your friend must confirm too.',
                       )) {
-                        await act(() => _service.confirmPlan(doc.id, sender));
+                        await act(() => _service.confirmPlan(doc.id, sender), 'Attendance confirmed.');
                       }
                     },
-              child: const Text('I joined the activity'),
+              child: Text(data['senderDone'] == true || data['receiverDone'] == true
+                ? 'Confirm attendance' : 'Set complete'),
             ),
           if ((pending || accepted) && !bothDone)
             TextButton(
@@ -535,18 +577,22 @@ class _CastScreenState extends State<CastScreen> {
                 }
                 final quest = snapshot.data!.data();
                 return ElevatedButton(
-                  onPressed: _busy ? null : quest != null
-                      ? () => openQuestDetails(context, 'shared_${doc.id}')
-                      : () => act(
-                          () => _service.addSharedQuest(doc.id),
-                          'Quest added.',
-                        ),
+                  onPressed: _busy ? null : () async {
+                    if (quest?['status'] == 'completed') {
+                      await openQuestDetails(context, 'shared_${doc.id}');
+                      return;
+                    }
+                    if (quest == null && !await act(() => _service.addSharedQuest(doc.id))) return;
+                    if (mounted && context.mounted) {
+                      await openSharedCanon(context, 'shared_${doc.id}');
+                    }
+                  },
                   child: Text(
                     quest == null
-                        ? 'Add to My Quest Gueh'
+                        ? 'Make it Canon'
                         : quest['status'] == 'completed'
                         ? 'See completed quest'
-                        : 'See quest',
+                        : 'Make it Canon',
                   ),
                 );
               },
@@ -563,40 +609,25 @@ class _CastScreenState extends State<CastScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // DAYLO_GROUP_LORE
-        OutlinedButton.icon(
-          onPressed: _busy
-              ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const GroupLoreScreen()),
-                ),
-          icon: const Icon(Icons.group_outlined),
-          label: const Text('Group SharedLore (3-4 people)'),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Plan something together',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: Text('My Cast', style: Theme.of(context).textTheme.titleLarge)),
+          if (friends.length > 3)
+            TextButton(onPressed: () => setState(() => _showAllDuoFriends = !_showAllDuoFriends),
+              child: Text(_showAllDuoFriends ? 'Show less' : 'See all')),
+        ]),
         if (friends.isEmpty) const Text('Add a friend in The Cast first.'),
-        for (final friend in friends)
-          panel(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                person(other(friend.data())),
-                TextButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () => createPlan(other(friend.data())),
-                  icon: const Icon(Icons.add),
-                  label: const Text('New SharedLore'),
-                ),
-              ],
+        if (friends.isNotEmpty)
+          panel(ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 210),
+            child: ListView.separated(
+              primary: false,
+              shrinkWrap: true,
+              itemCount: _showAllDuoFriends ? friends.length : friends.take(3).length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) => person(other(friends[index].data()), create: true),
             ),
-          ),
-        const SizedBox(height: 20),
+          )),
+        const SizedBox(height: 12),
         Text('Your plans', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -670,7 +701,7 @@ class _CastScreenState extends State<CastScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    _showPlans ? 'SharedLore.' : 'The Cast.',
+                    _showPlans ? 'Duo SharedLore.' : 'The Cast.',
                     style: Theme.of(context).textTheme.headlineLarge,
                   ),
                   const SizedBox(height: 8),
@@ -718,9 +749,10 @@ class _CastScreenState extends State<CastScreen> {
 }
 
 class PlanDraft {
-  const PlanDraft(this.title, this.location, this.description, this.date);
+  const PlanDraft(this.title, this.location, this.description, this.date, this.end, this.place);
   final String title, location, description;
-  final DateTime date;
+  final DateTime date, end;
+  final DayloPlace? place;
 }
 
 class _PlanDialog extends StatefulWidget {
@@ -735,7 +767,8 @@ class _PlanDialogState extends State<_PlanDialog> {
   late final _title = TextEditingController(text: widget.initialTitle);
   final _location = TextEditingController(),
       _description = TextEditingController();
-  DateTime? _date;
+  DateTime? _date, _end;
+  DayloPlace? _selectedPlace;
   String? _error;
   @override
   void dispose() {
@@ -773,8 +806,17 @@ class _PlanDialogState extends State<_PlanDialog> {
         time.hour,
         time.minute,
       );
+      _end = _date!.add(const Duration(hours: 1));
       _error = null;
     });
+  }
+
+  Future<void> pickEnd() async {
+    final start = _date;
+    if (start == null) return;
+    final end = await pickSharedEnd(context, start, _end ?? start.add(const Duration(hours: 1)));
+    if (!mounted || end == null) return;
+    setState(() => _end = end);
   }
 
   @override
@@ -794,11 +836,8 @@ class _PlanDialogState extends State<_PlanDialog> {
                   v == null || v.trim().isEmpty ? 'Required' : null,
             ),
             const SizedBox(height: 8),
-            TextFormField(
-              controller: _location,
-              maxLength: 100,
-              decoration: const InputDecoration(labelText: 'Place (optional)'),
-            ),
+            SharedPlanPlaceField(controller: _location, selected: _selectedPlace,
+              onSelected: (place) => setState(() => _selectedPlace = place)),
             const SizedBox(height: 8),
             TextFormField(
               controller: _description,
@@ -814,9 +853,12 @@ class _PlanDialogState extends State<_PlanDialog> {
               label: Text(
                 _date == null
                     ? 'Choose date and time *'
-                    : '${_date!.day}/${_date!.month}/${_date!.year} ${TimeOfDay.fromDateTime(_date!).format(context)}',
+                    : sharedScheduleLabel(context, _date!, _end),
               ),
             ),
+            if (_date != null)
+              TextButton.icon(onPressed: pickEnd, icon: const Icon(Icons.schedule),
+                label: Text('End: ${TimeOfDay.fromDateTime(_end!).format(context)}')),
             if (_error != null)
               Text(
                 _error!,
@@ -836,7 +878,7 @@ class _PlanDialogState extends State<_PlanDialog> {
           if (!_form.currentState!.validate()) {
             return;
           }
-          if (_date == null || !_date!.isAfter(DateTime.now())) {
+          if (_date == null || _end == null || !_date!.isAfter(DateTime.now()) || !_end!.isAfter(_date!)) {
             setState(() => _error = 'Choose a future date and time.');
             return;
           }
@@ -847,6 +889,8 @@ class _PlanDialogState extends State<_PlanDialog> {
               _location.text.trim(),
               _description.text.trim(),
               _date!,
+              _end!,
+              _selectedPlace,
             ),
           );
         },

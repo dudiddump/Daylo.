@@ -1,3 +1,5 @@
+import '../../services/canon_service.dart';
+import '../vault/lore_vault_screen.dart';
 import '../../core/constants/activity_presentation.dart';
 import '../shared/quest_guide_panel.dart';
 
@@ -45,6 +47,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
   Timer? _dayTimer;
 
   String _questFilter = 'all';
+  final _questScroll = ScrollController();
 
   late Stream<DocumentSnapshot<Map<String, dynamic>>> _dailyStream;
 
@@ -90,6 +93,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
   @override
   void dispose() {
     _dayTimer?.cancel();
+    _questScroll.dispose();
     _budgetLow.dispose();
     _budgetHigh.dispose();
     super.dispose();
@@ -232,7 +236,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
     Map<String, dynamic> quest,
   ) async {
     if (quest['status'] != 'active') return;
-    final date = quest['scheduledAt'];
+    final date = quest['endsAt'] ?? quest['scheduledAt'];
     if (date is Timestamp && DateTime.now().isBefore(date.toDate())) {
       showMessage('Make it Canon after the scheduled time.');
       return;
@@ -628,7 +632,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
     final completed = data['status'] == 'completed';
 
     final active = data['status'] == 'active';
-    final scheduled = data['scheduledAt'];
+    final scheduled = data['endsAt'] ?? data['scheduledAt'];
     final upcoming = active && scheduled is Timestamp && DateTime.now().isBefore(scheduled.toDate());
 
     final people = (data['people'] as num?)?.toInt() ?? 1;
@@ -975,52 +979,91 @@ class _QuestsScreenState extends State<QuestsScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       final width = (constraints.maxWidth - 10) / 2;
       final theme = Theme.of(context);
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final doc in filtered)
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: SizedBox(
+      final dark = theme.brightness == Brightness.dark;
+      final completedAccent = dark ? const Color(0xFF8ED9AB) : const Color(0xFF286B44);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (filtered.length > 2)
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              Text('Swipe for more', style: theme.textTheme.labelSmall),
+              IconButton(
+                tooltip: 'Next quests',
+                onPressed: () {
+                  if (!_questScroll.hasClients) return;
+                  final position = _questScroll.position;
+                  final target = position.pixels >= position.maxScrollExtent - 2
+                    ? 0.0 : (position.pixels + width + 10).clamp(0.0, position.maxScrollExtent).toDouble();
+                  _questScroll.animateTo(target, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+                },
+                icon: const Icon(Icons.chevron_right, size: 20),
+              ),
+            ]),
+          SizedBox(
+            height: 216,
+            child: ListView.separated(
+              controller: _questScroll,
+              scrollDirection: Axis.horizontal,
+              itemCount: filtered.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final doc = filtered[index];
+                final data = doc.data();
+                final completed = data['status'] == 'completed';
+                return SizedBox(
                   width: width,
-                  height: 168,
                   child: Card(
                     margin: EdgeInsets.zero,
                     clipBehavior: Clip.antiAlias,
+                    color: completed ? Color.alphaBlend(
+                      completedAccent.withValues(alpha: .10), theme.colorScheme.surface)
+                      : theme.colorScheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: completed ? completedAccent.withValues(alpha: .65)
+                        : theme.colorScheme.primary.withValues(alpha: .45)),
+                    ),
                     child: InkWell(
                       onTap: () => showQuestDetails(doc),
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(sourceLabel(doc.data()['source']?.toString()),
-                              style: theme.textTheme.labelSmall,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 6),
-                            Text(dayloDataTitle(doc.data()),
-                              style: theme.textTheme.titleSmall,
-                              maxLines: 2, overflow: TextOverflow.ellipsis),
-                            const Spacer(),
-                            Text(doc.data()['status'] == 'completed'
-                                ? '✓ Completed' : 'In progress',
-                              style: theme.textTheme.bodySmall),
-                            const SizedBox(height: 6),
-                            Row(children: [
-                              Expanded(child: Text('See details',
-                                style: theme.textTheme.labelMedium)),
-                              const Icon(Icons.chevron_right, size: 16),
-                            ]),
-                          ],
-                        ),
+                        padding: const EdgeInsets.all(10),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: SizedBox(
+                              width: double.infinity, height: 80,
+                              child: completed
+                                ? _QuestPhotoPreview(key: ValueKey(doc.id), canonId: (data['canonId'] ?? doc.id).toString())
+                                : ColoredBox(
+                                    color: theme.colorScheme.primary.withValues(alpha: .09),
+                                    child: Icon(Icons.flag_outlined, color: theme.colorScheme.primary),
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(sourceLabel(data['source']?.toString()),
+                            style: theme.textTheme.labelSmall,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                          const SizedBox(height: 4),
+                          Text(dayloDataTitle(data), style: theme.textTheme.titleSmall,
+                            maxLines: 2, overflow: TextOverflow.ellipsis),
+                          const Spacer(),
+                          Text(completed ? '✓ Completed' : 'In progress',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: completed ? completedAccent : theme.colorScheme.primary)),
+                          Row(children: [
+                            Expanded(child: Text('See details', style: theme.textTheme.labelSmall)),
+                            const Icon(Icons.chevron_right, size: 16),
+                          ]),
+                        ]),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
-        ),
+                );
+              },
+            ),
+          ),
+        ],
       );
     });
   }
@@ -1270,9 +1313,10 @@ class _QuestsScreenState extends State<QuestsScreen> {
               ]),
               Text('Make plans, then make them canon.', style: typography.bodySmall),
               const SizedBox(height: 12),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CastScreen(showPlans: true))), icon: const Icon(Icons.people_outline), label: const Text('Duo · Plans & invites')),
-                OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupLoreScreen())), icon: const Icon(Icons.group_outlined), label: const Text('Group · Plans & invites')),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CastScreen(showPlans: true))), icon: const Icon(Icons.people_outline), label: const Text('Duo'))),
+                const SizedBox(width: 10),
+                Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupLoreScreen())), icon: const Icon(Icons.group_outlined), label: const Text('Group'))),
               ]),
               const SizedBox(height: 12),
               UpcomingSharedLore(savedQuestIds: quests.map((q) => q.id).toSet()),
@@ -1342,6 +1386,39 @@ class _QuestsScreenState extends State<QuestsScreen> {
 }
 
 // CREATE QUEST DIALOG
+
+class _QuestPhotoPreview extends StatefulWidget {
+  final String canonId;
+  const _QuestPhotoPreview({super.key, required this.canonId});
+  @override
+  State<_QuestPhotoPreview> createState() => _QuestPhotoPreviewState();
+}
+
+class _QuestPhotoPreviewState extends State<_QuestPhotoPreview> {
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _stream =
+      CanonService().watchCanonEvent(widget.canonId);
+
+  @override
+  void didUpdateWidget(covariant _QuestPhotoPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.canonId != widget.canonId) {
+      _stream = CanonService().watchCanonEvent(widget.canonId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    stream: _stream,
+    builder: (context, snapshot) {
+      final id = snapshot.data?.data()?['photoId']?.toString() ?? '';
+      if (id.isEmpty) {
+        return ColoredBox(color: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
+          child: const Icon(Icons.image_outlined));
+      }
+      return CanonPhoto(photoId: id, compact: true);
+    },
+  );
+}
 
 class CreateQuestDialog extends StatefulWidget {
   const CreateQuestDialog({super.key});

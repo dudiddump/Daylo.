@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 
 import 'user_service.dart';
 import 'gamification_service.dart';
+import 'geoapify_places_service.dart';
+import 'shared_lore_state.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -31,10 +33,16 @@ class SocialService {
     return Stream<Map<String, dynamic>?>.multi((controller) {
       Map<String, dynamic>? basic, visible;
       var basicReady = false, visibleReady = false;
+      Object? basicError, visibleError;
       void emit() {
         if (!basicReady || !visibleReady) return;
         if (basic == null && visible == null) {
-          controller.add(null);
+          final error = basicError ?? visibleError;
+          if (error != null) {
+            controller.addError(error);
+          } else {
+            controller.add(null);
+          }
           return;
         }
         controller.add({
@@ -44,19 +52,23 @@ class SocialService {
         });
       }
       final publicSub = profiles.doc(id).snapshots().listen((doc) {
+        visibleError = null;
         visible = doc.data();
         visibleReady = true;
         emit();
-      }, onError: (Object _) {
+      }, onError: (Object error) {
+        visibleError = error;
         visible = null;
         visibleReady = true;
         emit();
       });
       final identitySub = identities.doc(id).snapshots().listen((doc) {
+        basicError = null;
         basic = doc.data();
         basicReady = true;
         emit();
-      }, onError: (Object _) {
+      }, onError: (Object error) {
+        basicError = error;
         basic = null;
         basicReady = true;
         emit();
@@ -71,7 +83,9 @@ class SocialService {
   Future<void> syncCastIdentity(Map<String, dynamic> profile, GameStats stats) async {
     final username = profile['username']?.toString().trim() ?? '';
     final name = (profile['fullName'] ?? username).toString().trim();
-    if (username.isEmpty || username.length > 80 || name.isEmpty || name.length > 80) return;
+    if (username.isEmpty || username.length > 80 || name.isEmpty || name.length > 80) {
+      throw StateError('Complete your name and username in Me.');
+    }
     if (FirebaseAuth.instance.currentUser?.uid != uid) return;
     final fields = <String, dynamic>{
       'username': username,
@@ -86,6 +100,17 @@ class SocialService {
       tx.set(ref, {...fields, 'updatedAt': FieldValue.serverTimestamp()});
     });
   }
+  Future<void> syncOwnIdentity() async {
+    final ref = _db.collection('users').doc(uid);
+    const server = GetOptions(source: Source.server);
+    final profile = (await ref.get(server)).data();
+    if (profile == null) throw StateError('Profile not found.');
+    final quests = await ref.collection('quests').where('status', isEqualTo: 'completed').get(server);
+    await syncCastIdentity(profile, GameStats.fromQuests(
+      quests.docs.map((doc) => doc.data()), DateTime.now(),
+    ));
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> watchFriends() =>
       links.where('members', arrayContains: uid).snapshots();
   Stream<QuerySnapshot<Map<String, dynamic>>> watchPlans() =>
@@ -227,8 +252,10 @@ class SocialService {
     required String location,
     required String description,
     required DateTime date,
+    required DateTime end,
+    DayloPlace? place,
   }) async {
-    if (other == uid || title.trim().isEmpty || !date.isAfter(DateTime.now())) {
+    if (other == uid || title.trim().isEmpty || !date.isAfter(DateTime.now()) || !end.isAfter(date)) {
       throw StateError('Choose a friend, title and future time.');
     }
     final members = [uid, other]..sort();
@@ -241,6 +268,11 @@ class SocialService {
       'location': location.trim(),
       'description': description.trim(),
       'scheduledAt': Timestamp.fromDate(date),
+      'endsAt': Timestamp.fromDate(end),
+      if (place != null && place.name == location.trim()) ...{
+        'placeId': place.id,
+        'placeMapsQuery': '${place.lat},${place.lon}',
+      },
       'status': 'pending',
       'senderDone': false,
       'receiverDone': false,
@@ -265,10 +297,10 @@ class SocialService {
           p[sender ? 'sender' : 'receiver'] != uid) {
         throw StateError('Plan is not accepted or unavailable.');
       }
-      final date = p['scheduledAt'];
-      if (date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
-        throw StateError('Confirm after the scheduled time.');
+      if (!sharedLoreEnded(p, DateTime.now())) {
+        throw StateError('Confirm after the scheduled end time.');
       }
+      if (p[sender ? 'senderDone' : 'receiverDone'] == true) return;
       tx.update(ref, {
         (sender ? 'senderDone' : 'receiverDone'): true,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -297,8 +329,7 @@ class SocialService {
       if (plan == null ||
           plan['status'] != 'accepted' ||
           !(plan['members'] is List && (plan['members'] as List).contains(uid)) ||
-          plan['scheduledAt'] is! Timestamp ||
-          DateTime.now().isBefore((plan['scheduledAt'] as Timestamp).toDate()) ||
+          !sharedLoreEnded(plan, DateTime.now()) ||
           plan['senderDone'] != true ||
           plan['receiverDone'] != true) {
         throw StateError('Both friends must confirm the activity.');
@@ -311,6 +342,11 @@ class SocialService {
         'category': 'social',
         'sharedPlanId': id,
         'scheduledAt': plan['scheduledAt'],
+        if (plan['endsAt'] != null) 'endsAt': plan['endsAt'],
+        if (plan['placeId'] != null) ...{
+          'plannedPlaceId': plan['placeId'],
+          'mapsQuery': plan['placeMapsQuery'],
+        },
         'people': 2,
         'status': 'active',
         'createdAt': FieldValue.serverTimestamp(),

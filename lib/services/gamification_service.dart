@@ -136,6 +136,6 @@ class GamificationService {
         .doc(user.uid)
         .collection('quests')
         .where('status', isEqualTo: 'completed')
-        .snapshots();
+        .snapshots(includeMetadataChanges: true);
   }
 }

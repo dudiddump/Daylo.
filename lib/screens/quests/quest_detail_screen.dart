@@ -1,3 +1,4 @@
+import '../shared/shared_plan_fields.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/activity_presentation.dart';
@@ -10,6 +11,26 @@ Future<void> openQuestDetails(BuildContext context, String questId) async {
   await Navigator.of(context).push<void>(MaterialPageRoute(
     builder: (_) => QuestDetailScreen(questId: questId),
   ));
+}
+
+Future<void> openSharedCanon(BuildContext context, String questId) async {
+  try {
+    final quest = (await QuestService().questsRef.doc(questId)
+      .get(const GetOptions(source: Source.server))).data();
+    if (!context.mounted) return;
+    if (quest == null || quest['status'] != 'active') {
+      await openQuestDetails(context, questId);
+      return;
+    }
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => CompleteQuestScreen(questId: questId, quest: quest),
+    ));
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open Canon. Your quest may have been saved.')));
+    }
+  }
 }
 
 class QuestDetailScreen extends StatefulWidget {
@@ -66,7 +87,10 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
         final completed = quest['status'] == 'completed';
         final scheduled = quest['scheduledAt'];
         final date = scheduled is Timestamp ? scheduled.toDate().toLocal() : null;
-        final upcoming = active && date != null && DateTime.now().isBefore(date);
+        final endStamp = quest['endsAt'];
+        final end = endStamp is Timestamp ? endStamp.toDate().toLocal() : null;
+        final unlock = end ?? date;
+        final upcoming = active && unlock != null && DateTime.now().isBefore(unlock);
         final people = (quest['people'] as num?)?.toInt() ?? 1;
         final sourceLabel = switch (source) {
           'dayDrop' => 'DayDrop',
@@ -98,7 +122,7 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
                 title: Text(quest['plannedLocation'].toString())),
             if (date != null)
               ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.event_outlined),
-                title: Text('${MaterialLocalizations.of(context).formatFullDate(date)} · ${TimeOfDay.fromDateTime(date).format(context)}')),
+                title: Text(sharedScheduleLabel(context, date, end))),
             if (quest['plannedFriends'] is Map && (quest['plannedFriends'] as Map).isNotEmpty)
               Text('Going with: ${(quest['plannedFriends'] as Map).values.map((v) => '@$v').join(', ')}'),
             if (active && quest['activityId'] != null) ...[

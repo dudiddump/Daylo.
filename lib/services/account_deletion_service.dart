@@ -1,3 +1,4 @@
+import 'shared_lore_state.dart';
 import 'timeline_import_service.dart';
 import 'offline_plan.dart';
 import 'cloud_photo_service.dart';
@@ -34,7 +35,7 @@ class AccountDeletionService {
     if (!group) {
       return data['senderDone'] == true && data['receiverDone'] == true;
     }
-    return (data['done'] as List).toSet().containsAll(data['members'] as List);
+    return groupLoreComplete(data);
   }
 
   Future<void> _cancelPlans(
@@ -53,6 +54,7 @@ class AccountDeletionService {
         final data = (await tx.get(doc.reference)).data();
         if (data == null ||
             data['status'] == 'cancelled' ||
+            (group && data['attendees'] is List && !sharedLoreAttendees(data).contains(uid)) ||
             _complete(data, group)) {
           return;
         }

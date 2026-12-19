@@ -1,3 +1,4 @@
+import 'geoapify_places_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -30,6 +31,7 @@ class VaultService {
     required String location,
     required String story,
     required String? mood,
+    DayloPlace? selectedPlace,
   }) async {
     if (location.trim().length > 100 || story.trim().length > 500) {
       throw ArgumentError('Location or story is too long.');
@@ -43,7 +45,10 @@ class VaultService {
       if (!snapshot.exists) throw StateError('Memory not found.');
       transaction.update(ref, {
         'location': location.trim(),
-        if (location.trim() != snapshot.data()?['location']) ...{
+        if (selectedPlace != null && selectedPlace.name == location.trim()) ...{
+          'placeId': selectedPlace.id,
+          'placeMapsQuery': '${selectedPlace.lat},${selectedPlace.lon}',
+        } else if (location.trim() != snapshot.data()?['location']) ...{
           'placeId': FieldValue.delete(),
           'placeMapsQuery': FieldValue.delete(),
         },

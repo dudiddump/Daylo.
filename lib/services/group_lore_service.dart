@@ -1,3 +1,5 @@
+import 'geoapify_places_service.dart';
+import 'shared_lore_state.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -14,13 +16,15 @@ class GroupLoreService {
     required String location,
     required String description,
     required DateTime date,
+    required DateTime end,
+    DayloPlace? place,
   }) async {
     final members = [uid, ...friends.toSet()];
     if (members.length < 3 ||
         members.length > 4 ||
         friends.contains(uid) ||
         title.trim().isEmpty ||
-        !date.isAfter(DateTime.now())) {
+        !date.isAfter(DateTime.now()) || !end.isAfter(date)) {
       throw StateError('Choose 2–3 friends, a title and a future date.');
     }
     final id = 'g_${plans.doc().id}';
@@ -33,6 +37,11 @@ class GroupLoreService {
       'location': location.trim(),
       'description': description.trim(),
       'scheduledAt': Timestamp.fromDate(date),
+      'endsAt': Timestamp.fromDate(end),
+      if (place != null && place.name == location.trim()) ...{
+        'placeId': place.id,
+        'placeMapsQuery': '${place.lat},${place.lon}',
+      },
       'status': 'open',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
@@ -43,20 +52,37 @@ class GroupLoreService {
     'accepted': FieldValue.arrayUnion([uid]),
     'updatedAt': FieldValue.serverTimestamp(),
   });
-  Future<void> confirm(String id) async {
+  Future<void> confirm(String id, {List<String>? attendees}) async {
     final ref = plans.doc(id);
     await _db.runTransaction((tx) async {
       final p = (await tx.get(ref)).data();
-      if (p == null || p['status'] != 'open') {
-        throw StateError('Plan unavailable.');
+      if (p == null || p['status'] != 'open' ||
+          !sharedLoreMembers(p).contains(uid) ||
+          !((p['accepted'] as List?) ?? const []).contains(uid) ||
+          !sharedLoreEnded(p, DateTime.now())) {
+        throw StateError('Accept the plan and wait until the scheduled end.');
       }
-      final members = (p['members'] as List?) ?? const [];
-      final accepted = (p['accepted'] as List?) ?? const [];
-      final date = p['scheduledAt'];
-      if (!members.contains(uid) || !accepted.toSet().containsAll(members) ||
-          date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
-        throw StateError('Everyone must accept and the scheduled time must arrive.');
+      final done = List<String>.from(p['done'] as List);
+      if (p['attendees'] == null && !groupLoreComplete(p)) {
+        if (attendees == null || !validAttendanceProposal(p, uid, attendees)) {
+          throw StateError('Select at least two accepted attendees, including yourself.');
+        }
+        tx.update(ref, {
+          'attendees': attendees,
+          'done': [...done.toSet(), if (!done.contains(uid)) uid],
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        return;
       }
+      if (attendees != null && p['attendees'] != null &&
+          (attendees.length != sharedLoreAttendees(p).length ||
+              !sharedLoreAttendees(p).toSet().containsAll(attendees))) {
+        throw StateError('Attendance was updated by your cast. Review the new list.');
+      }
+      if (!sharedLoreAttendees(p).contains(uid)) {
+        throw StateError('You are not on the attendance list.');
+      }
+      if (done.contains(uid)) return;
       tx.update(ref, {
         'done': FieldValue.arrayUnion([uid]),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -80,12 +106,10 @@ class GroupLoreService {
       if (p == null || p['status'] != 'open') {
         throw StateError('Plan unavailable.');
       }
-      final members = List<String>.from(p['members'] as List);
-      final done = List<String>.from(p['done'] as List);
-      final date = p['scheduledAt'];
-      if (!members.contains(uid) || !done.toSet().containsAll(members) ||
-          date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
-        throw StateError('Everyone must confirm first.');
+      final attendees = sharedLoreAttendees(p);
+      if (!attendees.contains(uid) || !groupLoreComplete(p) ||
+          !sharedLoreEnded(p, DateTime.now())) {
+        throw StateError('Every listed attendee must confirm first.');
       }
       tx.set(ref, {
         'title': p['title'],
@@ -95,7 +119,12 @@ class GroupLoreService {
         'category': 'social',
         'sharedPlanId': id,
         'scheduledAt': p['scheduledAt'],
-        'people': members.length,
+        if (p['endsAt'] != null) 'endsAt': p['endsAt'],
+        if (p['placeId'] != null) ...{
+          'plannedPlaceId': p['placeId'],
+          'mapsQuery': p['placeMapsQuery'],
+        },
+        'people': attendees.length,
         'status': 'active',
         'createdAt': FieldValue.serverTimestamp(),
       });

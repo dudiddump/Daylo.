@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'synced_photo_service.dart';
 import 'geoapify_places_service.dart';
+import 'shared_lore_state.dart';
 
 class CanonService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -122,7 +123,7 @@ class CanonService {
         if (quest['source'] == 'sharedLore') {
           final id = quest['sharedPlanId']?.toString() ?? '';
           if (id.isEmpty) throw StateError('SharedLore plan unavailable.');
-          final group = ((quest['people'] as num?)?.toInt() ?? 2) > 2;
+          final group = id.startsWith('g_');
           final plan = (await transaction.get(
             _db.collection(group ? 'groupPlans' : 'sharedPlans').doc(id),
           )).data();
@@ -132,12 +133,11 @@ class CanonService {
               !(plan['members'] as List).contains(userId)) {
             throw StateError('SharedLore plan unavailable.');
           }
-          final date = plan['scheduledAt'];
-          if (date is! Timestamp || DateTime.now().isBefore(date.toDate())) {
-            throw StateError('Make it Canon after the scheduled time.');
+          if (!sharedLoreEnded(plan, DateTime.now())) {
+            throw StateError('Make it Canon after the scheduled end time.');
           }
           final confirmed = group
-              ? ((plan['done'] as List?) ?? const []).toSet().containsAll(plan['members'] as List)
+              ? sharedLoreAttendees(plan).contains(userId) && groupLoreComplete(plan)
               : plan['senderDone'] == true && plan['receiverDone'] == true;
           if (!confirmed) throw StateError('Everyone must confirm the activity first.');
         }

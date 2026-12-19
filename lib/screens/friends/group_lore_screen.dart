@@ -1,3 +1,7 @@
+import 'dart:async';
+import '../../services/geoapify_places_service.dart';
+import '../../services/shared_lore_state.dart';
+import '../shared/shared_plan_fields.dart';
 import '../quests/quest_detail_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -31,10 +35,22 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
   final _place = TextEditingController(),
       _description = TextEditingController();
   late final Set<String> _selected = widget.initialFriends.take(3).toSet();
-  DateTime? _date;
+  DateTime? _date, _end;
+  DayloPlace? _selectedPlace;
   bool _busy = false;
+  Timer? _scheduleTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void dispose() {
+    _scheduleTimer?.cancel();
     _title.dispose();
     _place.dispose();
     _description.dispose();
@@ -47,14 +63,17 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
     }
   }
 
-  Future<void> run(Future<void> Function() action, String success) async {
+  Future<bool> run(Future<void> Function() action, String success) async {
     if (_busy) {
-      return;
+      return false;
     }
     setState(() => _busy = true);
     try {
-      await action();
+      await action().timeout(const Duration(seconds: 20));
       message(success);
+      return true;
+    } on TimeoutException {
+      message('Connection is slow. Check the plan status before retrying.');
     } on FirebaseException catch (e) {
       message('Firestore: ${e.code}. Check connection and Rules.');
     } catch (e) {
@@ -66,6 +85,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
         setState(() => _busy = false);
       }
     }
+    return false;
   }
 
   Future<void> chooseDate() async {
@@ -88,19 +108,20 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
     if (time == null || !mounted) {
       return;
     }
-    setState(
-      () => _date = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      ),
-    );
+    setState(() {
+      _date = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _end = _date!.add(const Duration(hours: 1));
+    });
   }
 
-  String dateLabel(DateTime date) =>
-      '${date.day}/${date.month}/${date.year} ${TimeOfDay.fromDateTime(date).format(context)}';
+  Future<void> chooseEnd() async {
+    final start = _date;
+    if (start == null) return;
+    final end = await pickSharedEnd(context, start, _end ?? start.add(const Duration(hours: 1)));
+    if (!mounted || end == null) return;
+    setState(() => _end = end);
+  }
+
   Widget name(String id) =>
       StreamBuilder<Map<String, dynamic>?>(
         stream: _profiles.putIfAbsent(id, () => _social.watchPerson(id)),
@@ -110,7 +131,8 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
             id == _group.uid
                 ? 'You'
                 : p == null
-                ? 'Cast member (profile not synced)'
+                ? (s.connectionState == ConnectionState.waiting ? 'Loading profile…'
+                    : s.hasError ? 'Profile unavailable (connection or Rules)' : 'Profile unavailable · ask them to sync The Cast')
                 : '${p['name']} · @${p['username']}',
           );
         },
@@ -169,7 +191,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
               'New group plan',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const Text('Choose 2–3 friends. Everyone must accept and confirm.'),
+            const Text('Choose 2–3 friends. After the plan, confirm who attended.'),
             if (friends.length < 2)
               const Text('You need at least two accepted friends.'),
             for (final id in friends)
@@ -193,11 +215,8 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
               decoration: const InputDecoration(labelText: 'Activity *'),
               validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
             ),
-            TextFormField(
-              controller: _place,
-              maxLength: 100,
-              decoration: const InputDecoration(labelText: 'Place'),
-            ),
+            SharedPlanPlaceField(controller: _place, selected: _selectedPlace, enabled: !_busy,
+              onSelected: (place) => setState(() => _selectedPlace = place)),
             TextFormField(
               controller: _description,
               maxLength: 300,
@@ -208,9 +227,12 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
               onPressed: _busy ? null : chooseDate,
               icon: const Icon(Icons.calendar_today_outlined),
               label: Text(
-                _date == null ? 'Choose date and time *' : dateLabel(_date!),
+                _date == null ? 'Choose date and time *' : sharedScheduleLabel(context, _date!, _end),
               ),
             ),
+            if (_date != null)
+              TextButton.icon(onPressed: _busy ? null : chooseEnd, icon: const Icon(Icons.schedule),
+                label: Text('End: ${TimeOfDay.fromDateTime(_end!).format(context)}')),
             ElevatedButton(
               onPressed: _busy || chosen.length < 2
                   ? null
@@ -218,28 +240,30 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                       if (!_form.currentState!.validate()) {
                         return;
                       }
-                      if (_date == null || !_date!.isAfter(DateTime.now())) {
+                      if (_date == null || _end == null || !_date!.isAfter(DateTime.now()) || !_end!.isAfter(_date!)) {
                         message('Choose a future date and time.');
                         return;
                       }
-                      await run(() async {
-                        await _group.create(
+                      final saved = await run(() => _group.create(
                           friends: chosen.toList(),
                           title: _title.text,
                           location: _place.text,
                           description: _description.text,
                           date: _date!,
-                        );
-                        if (mounted) {
+                          end: _end!,
+                          place: _selectedPlace,
+                        ), 'Group invitations sent!');
+                        if (saved && mounted) {
                           setState(() {
                             _selected.clear();
                             _title.clear();
                             _place.clear();
                             _description.clear();
                             _date = null;
+                            _end = null;
+                            _selectedPlace = null;
                           });
                         }
-                      }, 'Group invitations sent!');
                     },
               child: const Text('Send invitations'),
             ),
@@ -249,15 +273,52 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
     );
   }
 
+  Future<List<String>?> chooseAttendance(Map<String, dynamic> p) async {
+    final accepted = List<String>.from(p['accepted'] as List);
+    final lockedIds = { _group.uid, ...List<String>.from(p['done'] as List) };
+    final selected = accepted.toSet();
+    return showDialog<List<String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (context, update) => AlertDialog(
+        title: const Text('Who actually came?'),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Select the people who attended. Each selected friend must confirm before making it Canon.'),
+            for (final id in accepted)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: selected.contains(id),
+                title: name(id),
+                onChanged: lockedIds.contains(id) ? null : (value) => update(() {
+                  if (value == true) { selected.add(id); } else { selected.remove(id); }
+                }),
+              ),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: selected.length < 2 ? null :
+            () => Navigator.pop(ctx, accepted.where(selected.contains).toList()),
+            child: const Text('Set complete')),
+        ],
+      )),
+    );
+  }
+
   Widget plan(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final p = doc.data();
     final members = List<String>.from(p['members'] as List);
     final accepted = List<String>.from(p['accepted'] as List);
     final done = List<String>.from(p['done'] as List);
     final open = p['status'] == 'open';
-    final allAccepted = accepted.toSet().containsAll(members);
-    final allDone = done.toSet().containsAll(members);
+    final proposed = p['attendees'] is List;
+    final attendees = sharedLoreAttendees(p);
+    final allDone = groupLoreComplete(p);
     final date = (p['scheduledAt'] as Timestamp).toDate().toLocal();
+    final end = sharedLoreEnd(p)?.toLocal();
+    final ended = sharedLoreEnded(p, DateTime.now());
+    final included = attendees.contains(_group.uid);
     return panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,7 +327,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
             p['title'].toString(),
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          Text('${members.length} people · ${dateLabel(date)}'),
+          Text('${members.length} invited · ${sharedScheduleLabel(context, date, p['endsAt'] == null ? null : end)}'),
           if (p['location'].toString().isNotEmpty)
             Text('Where: ${p['location']}'),
           if (p['description'].toString().isNotEmpty)
@@ -276,10 +337,12 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
             !open
                 ? 'Cancelled'
                 : allDone
-                ? 'Everyone confirmed!'
-                : allAccepted
-                ? 'All accepted'
-                : 'Waiting for invitations',
+                ? 'Completed · ${attendees.length} attendees confirmed'
+                : proposed
+                ? 'Activity ended · ${done.length}/${attendees.length} confirmed'
+                : !ended
+                ? '${accepted.length}/${members.length} accepted · Upcoming'
+                : 'Ready to confirm attendance',
           ),
           for (final id in members)
             ListTile(
@@ -288,6 +351,10 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
               subtitle: Text(
                 done.contains(id)
                     ? 'Confirmed activity'
+                    : proposed && !attendees.contains(id)
+                    ? 'Not attending'
+                    : proposed
+                    ? 'Awaiting attendance confirmation'
                     : accepted.contains(id)
                     ? 'Accepted'
                     : 'Invitation pending',
@@ -300,7 +367,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                     : Icons.schedule,
               ),
             ),
-          if (open && !accepted.contains(_group.uid))
+          if (open && !proposed && !accepted.contains(_group.uid))
             ElevatedButton(
               onPressed: _busy
                   ? null
@@ -310,28 +377,31 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                     ),
               child: const Text('Accept invitation'),
             ),
-          if (open && allAccepted && !done.contains(_group.uid))
+          if (open && !allDone && accepted.contains(_group.uid) &&
+              (proposed ? included && !done.contains(_group.uid) : accepted.length >= 2))
             ElevatedButton(
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      if (DateTime.now().isBefore(date)) {
-                        message('Confirm after the scheduled time.');
-                        return;
-                      }
-                      if (await ask(
-                        'Activity done?',
-                        'Confirm only if you actually joined.',
-                      )) {
-                        await run(
-                          () => _group.confirm(doc.id),
-                          'Activity confirmed.',
-                        );
-                      }
-                    },
-              child: const Text('I joined the activity'),
+              onPressed: _busy ? null : () async {
+                if (!sharedLoreEnded(p, DateTime.now())) {
+                  message('Set complete after the scheduled end time.');
+                  return;
+                }
+                if (!proposed) {
+                  final selected = await chooseAttendance(p);
+                  if (!mounted || selected == null) return;
+                  await run(() => _group.confirm(doc.id, attendees: selected),
+                    'Attendance list saved. Waiting for your cast.');
+                } else if (await ask('Confirm attendance?',
+                    'Confirm that you joined with the listed attendees.')) {
+                  await run(() => _group.confirm(doc.id), 'Attendance confirmed.');
+                }
+              },
+              child: Text(proposed ? 'Confirm attendance' : 'Set complete'),
             ),
-          if (open && !allDone)
+          if (open && proposed && !included)
+            const Text('You are not listed as an attendee for this plan.'),
+          if (open && proposed && included && done.contains(_group.uid) && !allDone)
+            const Text('You confirmed. Waiting for the other attendees.'),
+          if (open && !allDone && (!proposed || included))
             TextButton(
               onPressed: _busy
                   ? null
@@ -352,7 +422,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                     : 'Decline invitation',
               ),
             ),
-          if (open && allDone)
+          if (open && allDone && included)
             StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: _quests.putIfAbsent(
                 doc.id,
@@ -367,18 +437,22 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                 }
                 final q = s.data!.data();
                 return ElevatedButton(
-                  onPressed: _busy ? null : q != null
-                      ? () => openQuestDetails(context, 'shared_${doc.id}')
-                      : () => run(
-                          () => _group.claim(doc.id),
-                          'Added to My Quest Gueh.',
-                        ),
+                  onPressed: _busy ? null : () async {
+                    if (q?['status'] == 'completed') {
+                      await openQuestDetails(context, 'shared_${doc.id}');
+                      return;
+                    }
+                    if (q == null && !await run(() => _group.claim(doc.id), 'Quest ready to make Canon.')) return;
+                    if (mounted && context.mounted) {
+                      await openSharedCanon(context, 'shared_${doc.id}');
+                    }
+                  },
                   child: Text(
                     q == null
-                        ? 'Add to My Quest Gueh · +40 LP after Canon'
+                        ? 'Make it Canon'
                         : q['status'] == 'completed'
                         ? 'See completed quest'
-                        : 'See quest',
+                        : 'Make it Canon',
                   ),
                 );
               },

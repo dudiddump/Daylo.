@@ -1,3 +1,5 @@
+import '../../services/shared_lore_state.dart';
+import '../shared/shared_plan_fields.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,7 +20,8 @@ class UpcomingSharedLore extends StatefulWidget {
 
 class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
   late final _duo = SocialService().watchPlans();
-  late final _group = GroupLoreService().watchPlans();
+  late final _groupService = GroupLoreService();
+  late final _group = _groupService.watchPlans();
   Timer? _timer;
 
   @override
@@ -41,6 +44,7 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
     final docs = snapshot.data!.docs.where((doc) {
       if (widget.savedQuestIds.contains('shared_${doc.id}')) return false;
       final p = doc.data();
+      if (group && p['attendees'] is List && !sharedLoreAttendees(p).contains(_groupService.uid)) return false;
       return group ? p['status'] == 'open' :
           p['status'] == 'pending' || p['status'] == 'accepted';
     }).toList();
@@ -66,16 +70,19 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
   Widget _tile(String id, Map<String, dynamic> plan, bool group) {
     final stamp = plan['scheduledAt'];
     final date = stamp is Timestamp ? stamp.toDate().toLocal() : null;
-    final locked = date == null || DateTime.now().isBefore(date);
-    final members = (plan['members'] as List?) ?? const [];
+    final end = sharedLoreEnd(plan)?.toLocal();
+    final locked = !sharedLoreEnded(plan, DateTime.now());
     final accepted = (plan['accepted'] as List?) ?? const [];
-    final pending = group ? members.isEmpty || !accepted.toSet().containsAll(members)
-        : plan['status'] == 'pending';
-    final confirmed = group ? members.isNotEmpty &&
-        ((plan['done'] as List?) ?? const []).toSet().containsAll(members)
+    final proposed = group && plan['attendees'] is List;
+    final pending = group ? !proposed && accepted.length < 2 : plan['status'] == 'pending';
+    final confirmed = group ? groupLoreComplete(plan)
         : plan['senderDone'] == true && plan['receiverDone'] == true;
+    final confirming = group ? proposed : plan['senderDone'] == true || plan['receiverDone'] == true;
     final label = date == null ? 'Schedule unavailable' :
-        '${MaterialLocalizations.of(context).formatFullDate(date)} · ${TimeOfDay.fromDateTime(date).format(context)}';
+        sharedScheduleLabel(context, date, plan['endsAt'] == null ? null : end);
+    final status = pending ? 'Waiting for acceptance' : locked ? 'Upcoming · Canon locked'
+        : confirmed ? 'Completed · Make it Canon'
+        : confirming ? 'Awaiting attendance confirmation' : 'Ready to set complete';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -89,7 +96,7 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
             if ((plan['location']?.toString() ?? '').isNotEmpty)
               Text(plan['location'].toString()),
             const SizedBox(height: 8),
-            Text(pending ? 'Waiting for acceptance' : locked ? 'Upcoming · Canon locked' : confirmed ? 'Ready to claim quest' : 'Confirm attendance with your friends first.'),
+            Text(status),
             TextButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => group ? GroupLoreScreen(viewPlanId: id) : CastScreen(showPlans: true, viewPlanId: id),

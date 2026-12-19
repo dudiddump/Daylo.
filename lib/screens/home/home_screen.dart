@@ -78,7 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _completedStream = GamificationService().watchCompletedQuests();
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
       final nextDay = GameStats.dayNumber(DateTime.now());
-      if (mounted && nextDay != _day) setState(() => _day = nextDay);
+      if (mounted && (nextDay != _day || _identityKey == null)) {
+        setState(() => _day = nextDay);
+      }
     });
   }
 
@@ -232,7 +234,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       completed.data!.docs.map((doc) => doc.data()),
                       DateTime.now(),
                     );
-              if (stats != null) _syncIdentity(profile, stats);
+              if (stats != null &&
+                  !snapshot.data!.metadata.isFromCache && !snapshot.data!.metadata.hasPendingWrites &&
+                  !completed.data!.metadata.isFromCache && !completed.data!.metadata.hasPendingWrites) {
+                _syncIdentity(profile, stats);
+              }
               return PlotScreen(
                 profile: profile,
                 onExplore: () => changeTab(1),

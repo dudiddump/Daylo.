@@ -1,3 +1,5 @@
+import '../../services/geoapify_places_service.dart';
+import '../shared/location_picker.dart';
 import '../shared/replace_canon_photo_button.dart';
 import '../recap/day_recap_screen.dart';
 
@@ -404,7 +406,8 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
 class CanonPhoto extends StatefulWidget {
   final String photoId;
   final BoxFit fit;
-  const CanonPhoto({super.key, required this.photoId, this.fit = BoxFit.cover});
+  final bool compact;
+  const CanonPhoto({super.key, required this.photoId, this.fit = BoxFit.cover, this.compact = false});
 
   @override
   State<CanonPhoto> createState() => _CanonPhotoState();
@@ -432,6 +435,10 @@ class _CanonPhotoState extends State<CanonPhoto> {
 
   Widget _missing(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (widget.compact) {
+      return ColoredBox(color: colors.primary.withValues(alpha: .08),
+        child: Icon(Icons.image_not_supported_outlined, color: colors.primary));
+    }
     return Container(
       color: colors.primary.withValues(alpha: 0.08),
       child: Center(
@@ -705,6 +712,7 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
   late final TextEditingController _location;
   late final TextEditingController _story;
   String? _mood;
+  DayloPlace? _selectedPlace;
   bool _busy = false;
 
   @override
@@ -731,6 +739,7 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
       await VaultService().updateMemory(
         canonId: widget.canonId,
         location: _location.text,
+        selectedPlace: _selectedPlace,
         story: _story.text,
         mood: _mood,
       );
@@ -771,12 +780,27 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
                 const SizedBox(height: 24),
                 TextField(
                   controller: _location,
+                  onChanged: (_) => setState(() => _selectedPlace = null),
                   enabled: !_busy,
                   maxLength: 100,
                   decoration: const InputDecoration(
                     labelText: 'Location',
                     prefixIcon: Icon(Icons.location_on_outlined),
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: _busy ? null : () async {
+                    final place = await Navigator.of(context).push<DayloPlace>(
+                      MaterialPageRoute(builder: (_) => LocationPicker(initialQuery: _location.text)),
+                    );
+                    if (!mounted || place == null) return;
+                    setState(() {
+                      _selectedPlace = place;
+                      _location.text = place.name;
+                    });
+                  },
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(_selectedPlace == null ? 'Find on map' : '✓ Map location selected'),
                 ),
                 const SizedBox(height: 16),
                 TextField(
