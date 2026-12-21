@@ -50,11 +50,11 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Drop this quest?'),
-        content: const Text('Remove this quest from your list?'),
+        title: const Text('Drop quest ini?'),
+        content: const Text('Hapus quest ini dari list kamu?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Simpan aja')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hapus')),
         ],
       ),
     );
@@ -66,21 +66,21 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _deleting = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not remove quest.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Quest gagal dihapus.')));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Quest details')),
+    appBar: AppBar(title: const Text('Detail quest')),
     body: SafeArea(child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _stream,
       builder: (context, snapshot) {
-        if (snapshot.hasError) return const Center(child: Text('Could not load quest.'));
+        if (snapshot.hasError) return const Center(child: Text('Quest gagal di-load.'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final quest = snapshot.data!.data();
-        if (quest == null) return const Center(child: Text('Quest not found.'));
+        if (quest == null) return const Center(child: Text('Quest ga ditemukan.'));
         final theme = Theme.of(context);
         final source = quest['source']?.toString();
         final active = quest['status'] == 'active';
@@ -106,11 +106,11 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
             const SizedBox(height: 8),
             Text(dayloDataTitle(quest), style: theme.textTheme.headlineLarge),
             const SizedBox(height: 8),
-            Text(completed ? '✓ Completed' : upcoming ? 'Upcoming' : active ? 'In progress' : 'Unavailable',
+            Text(completed ? '✓ Done' : upcoming ? 'Upcoming' : active ? 'On going' : 'Unavailable',
               style: theme.textTheme.labelMedium),
             const SizedBox(height: 18),
             if ((quest['description']?.toString() ?? '').isNotEmpty)
-              Text(quest['description'].toString(), style: theme.textTheme.bodyMedium),
+              Text(dayloDataDescription(quest), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               Chip(label: Text('$people ${people == 1 ? "person" : "people"}')),
@@ -139,16 +139,13 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
                   ));
                 },
                 icon: const Icon(Icons.add_a_photo_outlined),
-                label: Text(upcoming ? 'Available after scheduled time' : 'Make it Canon'),
+                label: Text(upcoming ? 'Bisa submit setelah jadwal selesai' : 'Make it Canon'),
               ),
               if (source != 'dayDrop' && source != 'miniDrop')
-                TextButton(onPressed: _deleting ? null : _delete, child: const Text('Remove quest')),
+                TextButton(onPressed: _deleting ? null : _delete, child: const Text('Hapus quest')),
             ],
-            if (completed) ElevatedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => LoreCardScreen(canonId: quest['canonId']?.toString() ?? widget.questId),
-              )),
-              icon: const Icon(Icons.auto_awesome), label: const Text('View Canon Event'),
+            if (completed) QuestCanonPreview(
+              questId: widget.questId, canonId: quest['canonId']?.toString(), showOpen: true,
             ),
           ]),
         ));

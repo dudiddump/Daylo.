@@ -44,6 +44,27 @@ void main() {
     await TimelineImportService.clear(uid);
     expect(await TimelineImportService.read(uid), isNull);
   });
+  test('same-account views receive saved and cleared counts immediately', () async {
+    const summary = {'visits': 724, 'places': 316, 'unidentified': 0};
+    final updates = TimelineImportService.changes('test-user').take(2).toList();
+    await TimelineImportService.save('somebody-else', summary);
+    await TimelineImportService.save('test-user', summary);
+    await TimelineImportService.clear('test-user');
+    expect(await updates, [summary, null]);
+  });
+
+  test('a verified fallback can supersede an older Hive summary', () async {
+    const uid = 'fallback-user';
+    const old = {'visits': 1, 'places': 1, 'unidentified': 0};
+    const latest = {'visits': 724, 'places': 316, 'unidentified': 0};
+    await TimelineImportService.save(uid, old);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('${TimelineImportService.key(uid)}_fallback', jsonEncode(latest));
+    expect(await TimelineImportService.read(uid), latest);
+    await TimelineImportService.clear(uid);
+    expect(await TimelineImportService.read(uid), isNull);
+  });
+
   test('malformed JSON produces a readable format error', () {
     expect(() => TimelineImportService.parseTimeline(utf8.encode('{')),
       throwsFormatException);

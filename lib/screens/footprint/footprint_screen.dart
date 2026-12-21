@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -22,9 +23,19 @@ class _FootprintScreenState extends State<FootprintScreen> {
   late Future<Map<String, int>?> _timeline = TimelineImportService.read(_uid);
   final _scrollController = ScrollController();
   bool _busy = false;
+  StreamSubscription<Map<String, int>?>? _timelineSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _timelineSub = TimelineImportService.changes(_uid).listen((summary) {
+      if (mounted) setState(() => _timeline = Future.value(summary));
+    });
+  }
 
   @override
   void dispose() {
+    _timelineSub?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -44,10 +55,10 @@ class _FootprintScreenState extends State<FootprintScreen> {
     );
     try {
       if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        _message('Could not open Google Maps.');
+        _message('Google Maps gagal dibuka.');
       }
     } catch (_) {
-      _message('Could not open Google Maps.');
+      _message('Google Maps gagal dibuka.');
     }
   }
 
@@ -67,14 +78,14 @@ class _FootprintScreenState extends State<FootprintScreen> {
       final yes = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Replace imported summary?'),
+          title: const Text('Ganti data Timeline?'),
           content: Text(
             '${result['visits']} visit records, ${result['places']} unique place IDs. Only these counts will be stored locally. No raw locations or file will be uploaded.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: const Text('Batal'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
@@ -95,15 +106,15 @@ class _FootprintScreenState extends State<FootprintScreen> {
         if (_scrollController.hasClients) {
           _scrollController.jumpTo(0);
         }
-        _message('Timeline imported. Your Footprint is updated.');
+        _message('Timeline ke-import! Footprint kamu udah updated.');
       }
     } on FormatException catch (e) {
       _message(e.message);
     } catch (e) {
       debugPrint('Timeline ${saving ? "save" : "read"} failed: ${e.runtimeType}');
       _message(saving
-          ? 'JSON read successfully, but local storage failed. Try again or check your browser storage settings.'
-          : 'Could not open the selected JSON. Check the file and try again.');
+          ? 'JSON kebaca, tapi penyimpanan device gagal. Cek storage browser atau coba lagi.'
+          : 'JSON gagal dibuka. Cek file-nya dan coba lagi.');
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -119,7 +130,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
         setState(() => _timeline = TimelineImportService.read(_uid));
       }
     } catch (_) {
-      _message('Could not remove imported summary.');
+      _message('Data import gagal dihapus.');
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -197,24 +208,24 @@ class _FootprintScreenState extends State<FootprintScreen> {
       Row(children: [
         Expanded(child: Text('Recently visited',
           style: Theme.of(context).textTheme.titleLarge)),
-        if (groups.length > 3)
+        if (groups.length > 2)
           TextButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => Scaffold(
-                appBar: AppBar(title: const Text('DAYLO visited places')),
+                appBar: AppBar(title: const Text('Tempat yang dikunjungi via DAYLO')),
                 body: SafeArea(child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: groups.map(_placeRow).toList(),
                 )),
               ),
             )),
-            child: const Text('See all'),
+            child: const Text('Lihat semua'),
           ),
       ]),
       if (groups.isEmpty)
-        const Text('Add a location when you Make it Canon.')
+        const Text('Tambah lokasi pas Make it Canon.')
       else
-        _panel(Column(children: groups.take(3).map(_placeRow).toList())),
+        _panel(Column(children: groups.take(2).map(_placeRow).toList())),
     ],
   );
 
@@ -225,10 +236,10 @@ class _FootprintScreenState extends State<FootprintScreen> {
         Text('Google Maps Timeline', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 4),
         Text(timeline.hasError
-          ? 'Could not read saved summary.'
+          ? 'Data Timeline gagal dibaca.'
           : timeline.data == null
-              ? 'Import Timeline JSON (up to 25 MB).'
-              : 'Imported · saved on this device.',
+              ? 'Import Timeline JSON (maks. 25 MB).'
+              : 'Imported ✓ · ${timeline.data!['places']} places, ${timeline.data!['visits']} visits di device ini.',
           style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -238,9 +249,9 @@ class _FootprintScreenState extends State<FootprintScreen> {
         ),
         if (timeline.data != null)
           TextButton(onPressed: _busy ? null : _clear,
-            child: const Text('Clear imported summary')),
+            child: const Text('Hapus data import')),
         if (_busy) const LinearProgressIndicator(),
-        Text('No location tracking or LorePoints from imports.',
+        Text('Import ini ga tracking lokasi atau nambah LorePoints.',
           style: Theme.of(context).textTheme.bodySmall),
       ],
     ),
@@ -268,7 +279,7 @@ class _FootprintScreenState extends State<FootprintScreen> {
                   controller: _scrollController,
                   padding: const EdgeInsets.all(20),
                   children: [
-                    Text(imported != null ? 'Google Maps history' : 'DAYLO visits',
+                    Text(imported != null ? 'Google Maps Timeline · Imported' : 'DAYLO visits',
                       style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
                     if (imported != null || ready)
@@ -280,14 +291,14 @@ class _FootprintScreenState extends State<FootprintScreen> {
                           Icons.explore_outlined),
                       ])
                     else if (events.hasError)
-                      const Text('Could not load your visits.')
+                      const Text('Gagal load visit kamu.')
                     else
                       const LinearProgressIndicator(),
                     if (imported != null && ready) ...[
                       const SizedBox(height: 8),
                       Text('DAYLO · ${groups.length} places · $visits visits',
                         style: Theme.of(context).textTheme.titleSmall),
-                      Text('Separate sources, to avoid duplicate visits.',
+                      Text('Data DAYLO terpisah supaya visit yang sama ga kehitung dua kali.',
                         style: Theme.of(context).textTheme.bodySmall),
                     ],
                     if ((imported?['unidentified'] ?? 0) > 0)

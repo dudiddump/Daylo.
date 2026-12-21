@@ -162,17 +162,17 @@ class PlotScreen extends StatelessWidget {
 
   List<({String title, String description, IconData icon, int current, int goal})>
       achievementItems(GameStats g) => [
-    (title: 'First Plot', description: 'Complete your first quest.',
+    (title: 'First Plot', description: 'Selesaikan quest pertama kamu.',
       icon: Icons.flag_outlined, current: g.count, goal: 1),
-    (title: 'Explorer', description: 'Complete 5 quests from The Outside.',
+    (title: 'Explorer', description: 'Tuntasin 5 quest The Outside.',
       icon: Icons.explore_outlined, current: g.outsideCount, goal: 5),
-    (title: 'On Fire', description: 'Reach a 3-day streak.',
+    (title: 'On Fire', description: 'Raih streak 3 hari.',
       icon: Icons.local_fire_department_outlined, current: g.longestStreak, goal: 3),
-    (title: 'Memory Maker', description: 'Complete 10 Canon Events.',
+    (title: 'Memory Maker', description: 'Kumpulin 10 Canon Events.',
       icon: Icons.camera_alt_outlined, current: g.count, goal: 10),
-    (title: 'Daily Devotee', description: 'Complete 5 DayDrops.',
+    (title: 'Daily Devotee', description: 'Tuntasin 5 DayDrop.',
       icon: Icons.auto_awesome, current: g.dailyCount, goal: 5),
-    (title: 'Main Character', description: 'Earn 500 LorePoints.',
+    (title: 'Main Character', description: 'Kumpulin 500 LorePoints.',
       icon: Icons.emoji_events_outlined, current: g.points, goal: 500),
   ];
 
@@ -181,7 +181,8 @@ class PlotScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final unlocked = item.current >= item.goal;
-    final accent = unlocked ? colors.primary : colors.secondary;
+    final mono = context.watch<ThemeProvider>().currentTheme == DayloTheme.monochrome;
+    final accent = unlocked || mono ? colors.primary : colors.secondary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: surface(context, Row(children: [
@@ -203,7 +204,7 @@ class PlotScreen extends StatelessWidget {
             if (!unlocked) ...[
               const SizedBox(height: 7),
               LinearProgressIndicator(value: (item.current / item.goal).clamp(0.0, 1.0).toDouble(),
-                color: accent, minHeight: 4),
+                color: accent, backgroundColor: colors.onSurface.withValues(alpha: .16), minHeight: 4),
             ],
           ],
         )),
@@ -232,23 +233,23 @@ class PlotScreen extends StatelessWidget {
                 Text('${unlocked.length}/${all.length} unlocked', style: Theme.of(ctx).textTheme.headlineMedium),
                 const SizedBox(height: 18),
                 if (locked.isNotEmpty) ...[
-                  Text('In progress', style: Theme.of(ctx).textTheme.titleMedium),
+                  Text('On going', style: Theme.of(ctx).textTheme.titleMedium),
                   const SizedBox(height: 10),
                   for (final item in locked) achievement(ctx, item),
                   const SizedBox(height: 16),
                 ],
                 Text('Unlocked', style: Theme.of(ctx).textTheme.titleMedium),
                 const SizedBox(height: 10),
-                if (unlocked.isEmpty) const Text('No achievements unlocked yet.'),
+                if (unlocked.isEmpty) const Text('Belum ada achievement yang kebuka.'),
                 for (final item in unlocked) achievement(ctx, item),
               ],
             )),
           ),
-        )), child: const Text('View all')),
+        )), child: const Text('Lihat semua')),
       ]),
       Text('${unlocked.length} of ${all.length} unlocked', style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 10),
-      if (locked.isEmpty) surface(context, const Text('All achievements unlocked!')),
+      if (locked.isEmpty) surface(context, const Text('Semua achievement udah unlocked!')),
       for (final item in locked.take(3)) achievement(context, item),
     ]);
   }
@@ -293,8 +294,8 @@ class PlotScreen extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('This week', style: theme.textTheme.titleMedium)),
-          TextButton(onPressed: onEditPlan, child: const Text('Edit goal')),
+          Expanded(child: Text('Minggu ini', style: theme.textTheme.titleMedium)),
+          TextButton(onPressed: onEditPlan, child: const Text('Atur goal')),
         ]),
         Text(count == null ? '– / ${plan.goal} quests' : '$count / ${plan.goal} quests',
           style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
@@ -302,9 +303,9 @@ class PlotScreen extends StatelessWidget {
         LinearProgressIndicator(value: count == null ? 0.0 : (count / plan.goal).clamp(0.0, 1.0).toDouble(),
           color: accent, backgroundColor: colors.onSurface.withValues(alpha: .12), minHeight: 6),
         const SizedBox(height: 10),
-        Text(count == null ? 'Progress not available yet.' : count >= plan.goal
-          ? 'Goal reached. Take it at your own pace.'
-          : '${plan.goal - count} more to reach your goal. Small moments count.',
+        Text(count == null ? 'Progress belum tersedia.' : count >= plan.goal
+          ? 'Goal achieved! Santai dulu, yuk.'
+          : 'Tinggal ${plan.goal - count} quest lagi menuju goal.',
           style: theme.textTheme.bodySmall),
         const SizedBox(height: 6),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
@@ -334,7 +335,7 @@ class PlotScreen extends StatelessWidget {
         Text('Your era', style: typography.headlineSmall),
         const SizedBox(height: 10),
         if (g == null)
-          surface(context, Text(statsError ? 'Could not load progress. Check your connection.' : 'Loading your progress...'))
+          surface(context, Text(statsError ? 'Progress gagal di-load. Cek koneksi kamu.' : 'Lagi load progress...'))
         else ...[
           eraCard(context, g),
           const SizedBox(height: 10),
@@ -354,15 +355,15 @@ class PlotScreen extends StatelessWidget {
         const SizedBox(height: 8),
         PlotDayDrop(onOpen: onQuests, completed: dailyCompleted),
         const SizedBox(height: 12),
-        Text('Make a plan', style: typography.headlineSmall),
+        Text('Bikin plan', style: typography.headlineSmall),
         const SizedBox(height: 10),
         weeklyCard(context),
         const SizedBox(height: 12),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          quick(context, 'The Outside', 'Find a real-life adventure', Icons.explore_outlined, onExplore),
+        IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          quick(context, 'The Outside', 'Cari adventure seru', Icons.explore_outlined, onExplore),
           const SizedBox(width: 10),
-          quick(context, 'SharedLore', 'Make plans together', Icons.people_outline, onFriends),
-        ]),
+          quick(context, 'SharedLore', 'Bikin plan bareng', Icons.people_outline, onFriends),
+        ])),
         const SizedBox(height: 20),
         if (g != null) ...[
           const SizedBox(height: 18),

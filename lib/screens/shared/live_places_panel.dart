@@ -203,10 +203,10 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
             OutlinedButton.icon(
               onPressed: () => dayloOpenMaps(context, widget.mapsQuery),
               icon: const Icon(Icons.map_outlined),
-              label: const Text('Open selected place in Maps'),
+              label: const Text('Buka lokasi di Maps'),
             ),
           ] else if (!_supported) ...[
-            Text('More spots on Maps', style: theme.textTheme.titleMedium),
+            Text('Spot lain di Maps', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
               'Discover places for this adventure on Google Maps.',
@@ -225,7 +225,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                 ),
                 if (_searched)
                   IconButton(
-                    tooltip: 'Refresh places',
+                    tooltip: 'Refresh tempat',
                     onPressed: _loading ? null : () => _search(refresh: true),
                     icon: const Icon(Icons.refresh, size: 20),
                   ),
@@ -245,7 +245,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               OutlinedButton.icon(
                 onPressed: _search,
                 icon: const Icon(Icons.search),
-                label: Text(_error == null ? 'Find places' : 'Try again'),
+                label: Text(_error == null ? 'Cari tempat' : 'Coba lagi'),
               ),
             if (_error != null)
               Padding(
@@ -349,7 +349,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                   }
                 },
                 trailing: IconButton(
-                  tooltip: 'View on Google Maps',
+                  tooltip: 'Lihat di Maps',
                   onPressed: () => _open(p.mapsUri),
                   icon: const Icon(Icons.map_outlined, size: 20),
                 ),
@@ -364,7 +364,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               OutlinedButton.icon(
                 onPressed: _loading ? null : () => _search(more: true),
                 icon: const Icon(Icons.add),
-                label: const Text('Load more places'),
+                label: const Text('Load spot lagi'),
               ),
             ],
             if (_searched)
@@ -396,7 +396,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
             TextButton.icon(
               onPressed: () => dayloOpenMaps(context, widget.mapsQuery),
               icon: const Icon(Icons.map_outlined, size: 20),
-              label: const Text('Find more on Google Maps'),
+              label: const Text('Cari lagi di Google Maps'),
             ),
           ],
         ],

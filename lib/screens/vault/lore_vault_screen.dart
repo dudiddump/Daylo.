@@ -155,7 +155,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
           children: [
             AspectRatio(
               aspectRatio: 1.2,
-              child: CanonPhoto(photoId: _value(data, 'photoId')),
+              child: CanonPhoto(photoId: _value(data, 'photoId'), compact: true),
             ),
             Padding(
               padding: const EdgeInsets.all(12),
@@ -248,7 +248,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
             Text('LoreVault.', style: theme.textTheme.headlineLarge),
             const SizedBox(height: 8),
             Text(
-              'A little archive of your offline era.',
+              'Kumpulan momen dari offline era kamu.',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 24),
@@ -310,7 +310,7 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
               controller: _search,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Find a memory...',
+                hintText: 'Cari memory...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _search.text.isEmpty
                     ? null
@@ -403,6 +403,98 @@ class _LoreVaultScreenState extends State<LoreVaultScreen> {
 }
 
 // Private cloud photo loader with an offline cache. Its Future is cached across rebuilds.
+/// Resolves the current Canon Event for a quest, including older events
+/// whose document ID differs from the quest ID. Never reads another user's photos.
+class QuestCanonPreview extends StatefulWidget {
+  const QuestCanonPreview({super.key, required this.questId,
+    this.canonId, this.showOpen = false});
+  final String questId;
+  final String? canonId;
+  final bool showOpen;
+
+  @override
+  State<QuestCanonPreview> createState() => _QuestCanonPreviewState();
+}
+
+class _QuestCanonPreviewState extends State<QuestCanonPreview> {
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _direct;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _legacy;
+  void _setup() {
+    final service = CanonService();
+    final id = widget.canonId?.trim();
+    _direct = service.watchCanonEvent(id == null || id.isEmpty ? widget.questId : id);
+    _legacy = service.canonRef.where('questId', isEqualTo: widget.questId).limit(1).snapshots();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _setup();
+  }
+
+  @override
+  void didUpdateWidget(covariant QuestCanonPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.questId != widget.questId || oldWidget.canonId != widget.canonId) {
+      _setup();
+    }
+  }
+
+  Widget _placeholder(BuildContext context, {bool error = false}) => ColoredBox(
+    color: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
+    child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.image_not_supported_outlined, size: 20),
+      Text(error ? 'Gagal load foto' : 'Foto belum ada',
+        textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
+    ])),
+  );
+
+  Widget _photo(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final id = doc.data()?['photoId']?.toString() ?? '';
+    final photo = id.isEmpty ? _placeholder(context) : CanonPhoto(
+      key: ValueKey(id), photoId: id, compact: !widget.showOpen,
+    );
+    if (!widget.showOpen) return photo;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(height: 180, child: ClipRRect(
+        borderRadius: BorderRadius.circular(12), child: photo)),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => LoreCardScreen(canonId: doc.id))),
+        icon: const Icon(Icons.auto_awesome),
+        label: const Text('Lihat Canon Event'),
+      ),
+    ]);
+  }
+
+  Widget _empty({bool error = false}) => widget.showOpen
+      ? SizedBox(height: 90, child: _placeholder(context, error: error))
+      : _placeholder(context, error: error);
+
+  Widget _loading() => const Center(child: SizedBox(width: 20, height: 20,
+    child: CircularProgressIndicator(strokeWidth: 2)));
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    stream: _direct,
+    builder: (context, snapshot) {
+      final doc = snapshot.data;
+      if (doc != null && doc.exists) return _photo(doc);
+      if (!snapshot.hasError && !snapshot.hasData) return _loading();
+      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _legacy,
+        builder: (context, legacy) {
+          if (legacy.hasError) return _empty(error: true);
+          if (!legacy.hasData) return _loading();
+          final docs = legacy.data!.docs;
+          return docs.isEmpty ? _empty() : _photo(docs.first);
+        },
+      );
+    },
+  );
+}
+
 class CanonPhoto extends StatefulWidget {
   final String photoId;
   final BoxFit fit;
@@ -437,7 +529,10 @@ class _CanonPhotoState extends State<CanonPhoto> {
     final colors = Theme.of(context).colorScheme;
     if (widget.compact) {
       return ColoredBox(color: colors.primary.withValues(alpha: .08),
-        child: Icon(Icons.image_not_supported_outlined, color: colors.primary));
+        child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.image_not_supported_outlined, color: colors.primary, size: 20),
+          const Text('Foto belum ke-sync', textAlign: TextAlign.center, style: TextStyle(fontSize: 10)),
+        ])));
     }
     return Container(
       color: colors.primary.withValues(alpha: 0.08),
@@ -454,10 +549,12 @@ class _CanonPhotoState extends State<CanonPhoto> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Photo unavailable. Try again online.',
+                'Foto belum ke-sync. Coba lagi saat online.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11),
               ),
+              TextButton(onPressed: () => setState(() => _future = _load()),
+                child: const Text('Coba lagi')),
             ],
           ),
         ),
@@ -525,14 +622,14 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this memory?'),
+        title: const Text('Hapus memory ini?'),
         content: const Text(
           'This removes the LoreCard and its private photo. Your quest stays completed. This cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep it'),
+            child: const Text('Simpan aja'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -571,7 +668,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
           stream: _stream,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Center(child: Text('Unable to load memory.'));
+              return const Center(child: Text('Memory gagal di-load.'));
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -579,7 +676,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
             final data = snapshot.data!.data();
             if (data == null) {
               return const Center(
-                child: Text('This memory is no longer available.'),
+                child: Text('Memory ini udah ga tersedia.'),
               );
             }
             final story = _value(data, 'story');
@@ -659,7 +756,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
                             location.isEmpty ? 'No location added.' : location,
                           ),
                           const SizedBox(height: 20),
-                          Text('My story', style: theme.textTheme.titleMedium),
+                          Text('Cerita gueh', style: theme.textTheme.titleMedium),
                           const SizedBox(height: 8),
                           Text(
                             story.isEmpty ? 'No story added yet.' : story,
@@ -682,7 +779,7 @@ class _LoreCardScreenState extends State<LoreCardScreen> {
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _delete,
                       icon: const Icon(Icons.delete_outline),
-                      label: Text(_busy ? 'Deleting...' : 'Delete LoreCard'),
+                      label: Text(_busy ? 'Deleting...' : 'Hapus LoreCard'),
                     ),
                   ],
                 ),
@@ -748,7 +845,7 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
       debugPrint('Edit memory error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to save changes. Try again.')),
+          const SnackBar(content: Text('Gagal save perubahan. Coba lagi.')),
         );
       }
     } finally {
@@ -769,7 +866,7 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
               padding: const EdgeInsets.all(24),
               children: [
                 Text(
-                  'Rewrite the memory.',
+                  'Edit memory kamu.',
                   style: theme.textTheme.headlineLarge,
                 ),
                 const SizedBox(height: 10),
@@ -784,7 +881,7 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
                   enabled: !_busy,
                   maxLength: 100,
                   decoration: const InputDecoration(
-                    labelText: 'Location',
+                    labelText: 'Lokasi',
                     prefixIcon: Icon(Icons.location_on_outlined),
                   ),
                 ),
@@ -800,7 +897,7 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
                     });
                   },
                   icon: const Icon(Icons.map_outlined),
-                  label: Text(_selectedPlace == null ? 'Find on map' : '✓ Map location selected'),
+                  label: Text(_selectedPlace == null ? 'Cari di Maps' : '✓ Lokasi terpilih'),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -809,19 +906,19 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
                   maxLength: 500,
                   maxLines: 5,
                   decoration: const InputDecoration(
-                    labelText: 'Your story',
+                    labelText: 'Cerita kamu',
                     alignLabelWithHint: true,
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text('How was the vibe?', style: theme.textTheme.titleMedium),
+                Text('Gimana vibes-nya?', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     ChoiceChip(
-                      label: const Text('No mood'),
+                      label: const Text('Skip mood'),
                       selected: _mood == null,
                       onSelected: _busy
                           ? null
@@ -842,7 +939,7 @@ class _EditLoreCardScreenState extends State<EditLoreCardScreen> {
                 const SizedBox(height: 28),
                 ElevatedButton(
                   onPressed: _busy ? null : _save,
-                  child: Text(_busy ? 'Saving...' : 'Save changes'),
+                  child: Text(_busy ? 'Saving...' : 'Save perubahan'),
                 ),
               ],
             ),

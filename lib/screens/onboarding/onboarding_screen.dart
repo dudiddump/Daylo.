@@ -56,10 +56,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   final List<String> _subtitles = [
-    'Every good story starts with you.',
-    'New era, new aesthetic. Which one is you?',
-    'Tell us what makes you wanna go outside.',
-    'Make a little room for life beyond the screen.',
+    'Kenalan dulu, yuk.',
+    'Pilih aesthetic yang paling kamu banget.',
+    'Kamu paling suka ngapain di luar?',
+    'Atur goal offline yang realistis buat kamu.',
   ];
 
   @override
@@ -135,7 +135,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
       lastDate: now,
 
-      helpText: "When's your birthday?",
+      helpText: 'Kapan ulang tahun kamu?',
     );
 
     if (selected == null || !mounted) return;
@@ -356,7 +356,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
           const SizedBox(height: 12),
 
-          Text('Add profile picture (optional)', style: typography.bodySmall),
+          Text('Tambah foto profil (opsional)', style: typography.bodySmall),
 
           if (_profileImage != null)
             TextButton(
@@ -448,7 +448,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 28),
 
           // NAME
-          buildLabel('Your name *'),
+          buildLabel('Nama kamu *'),
 
           TextFormField(
             controller: _nameController,
@@ -458,7 +458,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             maxLength: 60,
 
             decoration: const InputDecoration(
-              hintText: 'What should we call you?',
+              hintText: 'Mau dipanggil apa?',
               prefixIcon: Icon(Icons.badge_outlined),
               counterText: '',
             ),
@@ -505,7 +505,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 22),
 
           // BIRTHDAY
-          buildLabel('Birthday (optional)'),
+          buildLabel('Tanggal lahir (opsional)'),
 
           InkWell(
             onTap: pickBirthday,
@@ -530,7 +530,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Expanded(
                     child: Text(
                       _birthday == null
-                          ? "When's your birthday?"
+                          ? 'Kapan ulang tahun kamu?'
                           : formatBirthday(_birthday!),
 
                       style: typography.bodyMedium,
@@ -586,7 +586,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 24),
 
           // PRONOUNS
-          buildLabel('Pronouns (optional)'),
+          buildLabel('Pronouns (opsional)'),
 
           buildChoices(
             choices: const [
@@ -617,7 +617,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               maxLength: 40,
 
               decoration: const InputDecoration(
-                hintText: 'Your pronouns',
+                hintText: 'Pronoun kamu',
                 counterText: '',
               ),
 
@@ -634,7 +634,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 24),
 
           // GENDER
-          buildLabel('Gender (optional)'),
+          buildLabel('Gender (opsional)'),
 
           buildChoices(
             choices: const [
@@ -663,7 +663,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               maxLength: 40,
 
               decoration: const InputDecoration(
-                hintText: 'Your gender',
+                hintText: 'Gender kamu',
                 counterText: '',
               ),
 
@@ -699,10 +699,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                 Expanded(
                   child: Text(
-                    'Your birthday and gender are '
-                    'private. Optional details help '
-                    'personalize your adventures. '
-                    'You can skip them.',
+                    'Tanggal lahir dan gender kamu tetap private. Bisa di-skip, kok.',
 
                     style: typography.bodySmall?.copyWith(height: 1.6),
                   ),
@@ -864,9 +861,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           icon: Icons.dark_mode_outlined,
 
           palette: const [
-            Color(0xFF08090D),
+            Color(0xFF101626),
             Color(0xFF00BFFF),
-            Color(0xFFA78BFA),
+            Color(0xFFFF5366),
             Color(0xFF101626),
             Color(0xFFEAFBFF),
           ],
@@ -977,7 +974,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 6),
 
         Text(
-          'Pick at least one. You can change it later.',
+          'Pilih minimal satu. Nanti bisa diganti di Me.',
           style: typography.bodySmall,
         ),
 
@@ -1239,7 +1236,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               color: colors.primary,
                             ),
                           )
-                        : Text(_step == 3 ? 'Let my era begin!' : 'Next'),
+                        : Text(_step == 3 ? 'Let my era begin!' : 'Lanjut'),
                   ),
                 ),
               ],

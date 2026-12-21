@@ -48,7 +48,7 @@ class _PlotDayDropState extends State<PlotDayDrop> {
       final theme = Theme.of(context);
       final c = theme.colorScheme;
       final revealed = data != null;
-      final title = revealed ? dayloDataTitle(data) : 'Unlock your DayDrop';
+      final title = revealed ? dayloDataTitle(data) : 'Unlock DayDrop kamu';
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -57,18 +57,18 @@ class _PlotDayDropState extends State<PlotDayDrop> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(widget.completed ? 'Done for today' : accepted ? 'Ready to go' : 'New DayDrop every day',
+            Expanded(child: Text(widget.completed ? 'Done hari ini' : accepted ? 'Ready buat jalan' : 'DayDrop hari ini',
               style: theme.textTheme.labelMedium?.copyWith(color: c.onPrimary))),
             Icon(widget.completed ? Icons.check_circle_outline : Icons.bolt_outlined, color: c.onPrimary, size: 20),
           ]),
           const SizedBox(height: 10),
           Text(title, style: theme.textTheme.titleLarge?.copyWith(color: c.onPrimary)),
           const SizedBox(height: 6),
-          Text(snapshot.hasError ? 'Unable to load DayDrop.' : widget.completed
-            ? 'You made today canon. Enjoy the rest of your day.'
+          Text(snapshot.hasError ? 'DayDrop gagal di-load.' : widget.completed
+            ? 'Hari ini udah Canon! Nikmatin sisa harimu.'
             : revealed
-              ? (data['description']?.toString() ?? 'Make it happen at your own pace.')
-              : 'Swap a little scrolling for a moment you can remember.',
+              ? dayloDataDescription(data, fallback: 'Jalanin sesuai pace kamu.')
+              : 'Pause scroll dulu, cari momen baru.',
             style: theme.textTheme.bodyMedium?.copyWith(color: c.onPrimary)),
           if (revealed && !widget.completed && data['duration'] != null) ...[
             const SizedBox(height: 8),
@@ -81,7 +81,7 @@ class _PlotDayDropState extends State<PlotDayDrop> {
               _day = _service.todayKey;
               _daily = _service.watchDailyQuest(dateKey: _day);
             }) : widget.onOpen,
-            child: Text(snapshot.hasError ? 'Retry DayDrop' : widget.completed ? 'See my quests' : accepted ? 'Continue DayDrop' : revealed ? 'Review DayDrop' : 'Choose today’s quest'),
+            child: Text(snapshot.hasError ? 'Coba DayDrop lagi' : widget.completed ? 'Lihat quest gueh' : accepted ? 'Lanjut DayDrop' : revealed ? 'Cek DayDrop' : 'Pilih quest hari ini'),
           )),
         ]),
       );
@@ -100,14 +100,26 @@ class _PlotFootprintState extends State<PlotFootprint> {
   late final _uid = _canon.uid;
   late final _events = _canon.watchCanonEvents();
   late Future<Map<String, int>?> _timeline = TimelineImportService.read(_uid);
+  StreamSubscription<Map<String, int>?>? _timelineSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _timelineSub = TimelineImportService.changes(_uid).listen((summary) {
+      if (mounted) setState(() => _timeline = Future.value(summary));
+    });
+  }
+
+  @override
+  void dispose() {
+    _timelineSub?.cancel();
+    super.dispose();
+  }
 
   Future<void> _openFootprint() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const FootprintScreen()),
     );
-    if (mounted) {
-      setState(() => _timeline = TimelineImportService.read(_uid));
-    }
   }
 
   @override
@@ -158,7 +170,7 @@ class _PlotFootprintState extends State<PlotFootprint> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            imported == null ? 'DAYLO visits' : 'Google Maps Timeline',
+                            imported == null ? 'DAYLO visits' : 'Google Maps Timeline · Imported',
                             style: theme.textTheme.labelMedium,
                           ),
                           const SizedBox(height: 6),
@@ -190,7 +202,7 @@ class _PlotFootprintState extends State<PlotFootprint> {
                     },
                   ),
                   const SizedBox(height: 10),
-                  Text('See details · Import Timeline', style: theme.textTheme.bodySmall),
+                  Text('Lihat detail · Import Timeline', style: theme.textTheme.bodySmall),
                 ],
               ),
             ),

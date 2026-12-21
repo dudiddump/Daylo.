@@ -39,7 +39,7 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
   }
 
   Widget _list(AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snapshot, bool group) {
-    if (snapshot.hasError) return const Text('Could not load SharedLore plans.');
+    if (snapshot.hasError) return const Text('SharedLore gagal di-load.');
     if (!snapshot.hasData) return const SizedBox.shrink();
     final docs = snapshot.data!.docs.where((doc) {
       if (widget.savedQuestIds.contains('shared_${doc.id}')) return false;
@@ -102,7 +102,7 @@ class _UpcomingSharedLoreState extends State<UpcomingSharedLore> {
                 builder: (_) => group ? GroupLoreScreen(viewPlanId: id) : CastScreen(showPlans: true, viewPlanId: id),
               )),
               icon: const Icon(Icons.event_outlined),
-              label: const Text('View SharedLore plan'),
+              label: const Text('Lihat detail plan'),
             ),
           ],
         ),

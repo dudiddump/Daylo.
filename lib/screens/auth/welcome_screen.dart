@@ -103,8 +103,7 @@ class WelcomeScreen extends StatelessWidget {
 
                             // DESCRIPTION
                             Text(
-                              'Make time for life beyond the screen.\n'
-                              'One little adventure at a time.',
+                              'Pause scrolling, cari momen di dunia nyata.\nSatu adventure kecil tiap hari.',
                               textAlign: TextAlign.center,
                               style: typography.bodyMedium?.copyWith(
                                 height: 1.7,
@@ -130,7 +129,7 @@ class WelcomeScreen extends StatelessWidget {
                                 openAuth(context, false);
                               },
                               child: const Text(
-                                'Already got an account? Log in',
+                                'Udah punya akun? Log in',
                               ),
                             ),
 
@@ -138,7 +137,7 @@ class WelcomeScreen extends StatelessWidget {
 
                             // FOOTER
                             Text(
-                              'EXPLORE  •  PLAY  •  CONNECT',
+                              'Build 2026.12.21-r1',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.sora(
                                 fontSize: 9,

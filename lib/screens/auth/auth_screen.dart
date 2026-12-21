@@ -336,8 +336,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       // SUBTITLE
                       Text(
                         _isRegister
-                            ? 'Less scrolling, more living.'
-                            : 'Ready for another adventure?',
+                            ? 'Less scrolling, lebih banyak lore.'
+                            : 'Ready buat adventure lagi?',
                         style: typography.bodyMedium,
                       ),
 
@@ -347,7 +347,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       if (_isRegister) ...[
                         buildInput(
                           label: 'Username',
-                          hint: 'Your main character name',
+                          hint: 'Username kamu',
                           controller: _usernameController,
                           icon: Icons.person_outline,
                           validator: validateUsername,
@@ -441,7 +441,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           child: TextButton(
                             onPressed: _isLoading ? null : resetPassword,
 
-                            child: const Text('Forgot password?'),
+                            child: const Text('Lupa password?'),
                           ),
                         ),
 

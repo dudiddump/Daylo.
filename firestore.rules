@@ -66,7 +66,13 @@ service cloud.firestore {
     // users. Hidden profiles cannot be discovered via collection queries.
     function validCastIdentity(id, d) {
       return d.keys().hasAll(['username','name','level','canonCount','updatedAt'])
-        && d.keys().hasOnly(['username','name','level','canonCount','updatedAt'])
+        && d.keys().hasOnly(['username','name','level','canonCount','updatedAt','points','streak','lastActiveDay'])
+        && (!d.keys().hasAny(['points','streak','lastActiveDay'])
+          || (d.keys().hasAll(['points','streak','lastActiveDay'])
+            && d.points is int && d.points >= 0 && d.points <= 400000000
+            && d.points >= (d.level - 1) * 100 && d.points < d.level * 100
+            && d.streak is int && d.streak >= 0 && d.streak <= d.canonCount
+            && d.lastActiveDay is int && d.lastActiveDay >= 0 && d.lastActiveDay < 1000000))
         && d.username is string && d.username.size() > 0 && d.username.size() <= 80
         && d.username == get(userPath(id)).data.username
         && d.name is string && d.name.size() > 0 && d.name.size() <= 80

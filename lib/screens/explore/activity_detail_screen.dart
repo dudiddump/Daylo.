@@ -92,7 +92,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: const Text('Added to My Quest Gueh!'),
+      ).showSnackBar(SnackBar(content: const Text('Masuk My Quest Gueh!'),
         action: SnackBarAction(label: 'See quest', onPressed: () { if (context.mounted) openQuestDetails(context, id); })));
     } catch (e) {
       debugPrint('Save quest error: $e');
@@ -184,7 +184,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                           ListTile(
                             leading: const Icon(Icons.schedule),
 
-                            title: const Text('Duration'),
+                            title: const Text('Durasi'),
 
                             subtitle: Text(activity.duration),
                           ),
@@ -192,7 +192,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                           ListTile(
                             leading: const Icon(Icons.payments_outlined),
 
-                            title: const Text('Estimated cost per person'),
+                            title: const Text('Estimasi per orang'),
 
                             subtitle: Text(activity.priceLabel),
                           ),
@@ -243,7 +243,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.event_outlined),
-                        label: const Text('Invite to SharedLore'),
+                        label: const Text('Ajak ke SharedLore'),
                       ),
                     const SizedBox(height: 12),
                   ],
@@ -264,7 +264,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.group_outlined),
-                        label: const Text('Invite to Group SharedLore'),
+                        label: const Text('Bikin Group SharedLore'),
                       ),
                     ),
                   QuestGuidePanel(
@@ -297,7 +297,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
                     icon: const Icon(Icons.location_on_outlined),
 
-                    label: const Text('Find places on Google Maps'),
+                    label: const Text('Cari tempat di Maps'),
                   ),
                 ],
               ),

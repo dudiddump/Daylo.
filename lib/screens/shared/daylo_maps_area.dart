@@ -49,7 +49,7 @@ Future<void> dayloOpenMaps(BuildContext context, String query) async {
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open Google Maps. Try again.')),
+        const SnackBar(content: Text('Google Maps gagal dibuka. Coba lagi.')),
       );
     }
   }
@@ -65,7 +65,7 @@ class DayloMapsAreaPicker extends StatelessWidget {
       key: ValueKey(area),
       isExpanded: true,
       decoration: const InputDecoration(
-        labelText: 'Where are we going?',
+        labelText: 'Mau ke mana?',
         prefixIcon: Icon(Icons.location_on_outlined),
       ),
       items: dayloJakartaAreas

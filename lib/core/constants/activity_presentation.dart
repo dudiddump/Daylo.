@@ -226,3 +226,58 @@ String dayloDataPrice(Map<String, dynamic>? input) {
     maximum is num ? maximum : null,
   );
 }
+
+// Present legacy catalog copy in the current voice without rewriting saved data.
+const _legacyDescriptions = <String, String>{
+  'Put your phone away and take a short walk somewhere safe and nearby.': 'Taruh HP dulu, jalan santai di tempat aman dekat kamu.',
+  'Take a piece of paper and sketch an everyday object without scrolling.': 'Ambil kertas, sketch benda di sekitar tanpa scrolling.',
+  'Notice three interesting details nearby and capture one photo to remember.': 'Cari tiga detail menarik di sekitar, capture satu buat memory.',
+  'Bring some snacks, find a cozy spot, and enjoy the golden hour.': 'Bawa snack, cari spot cozy, nikmatin golden hour.',
+  'Start your day with fresh air and a peaceful walk outside.': 'Start hari kamu dengan fresh air dan jalan santai.',
+  'Discover a new cafe and try something you have never ordered.': 'Cobain cafe baru dan order sesuatu yang belum pernah kamu pesan.',
+  'Explore local street food and find your new favorite snack.': 'Hunting jajanan lokal, siapa tahu nemu snack favorit baru.',
+  'Spend an afternoon discovering art, history, and culture.': 'Explore seni, sejarah, dan budaya di museum.',
+  'Visit an art gallery and discover something that inspires you.': 'Mampir ke gallery dan cari karya yang bikin kamu inspired.',
+  'Get moving and challenge your favorite people.': 'Ajak bestie main badminton dan gerak bareng.',
+  'Explore a new route and enjoy the outdoors.': 'Cobain rute sepeda baru sambil nikmatin outdoor.',
+  'Take a quiet moment to breathe and reconnect with yourself.': 'Ambil waktu tenang buat tarik napas dan reconnect sama diri sendiri.',
+  'Give yourself a relaxing little treat.': 'Saatnya kasih diri sendiri little treat yang relaxing.',
+  'Make something with your hands and take home a new memory.': 'Bikin karya pottery sendiri dan bawa pulang memory baru.',
+  'Bring a notebook and draw whatever catches your eye.': 'Bawa notebook, gambar apa aja yang menarik perhatian kamu.',
+  'Put your phone away and enjoy a movie on the big screen.': 'Pause scrolling, nikmatin film di layar lebar.',
+  'Sing your favorite songs with your favorite people.': 'Nyanyi lagu favorit bareng orang favorit kamu.',
+  'Find unique pieces and give them a second life.': 'Hunting barang unik dan kasih mereka second life.',
+  'Explore new stores without committing to a purchase.': 'Lihat-lihat toko baru tanpa harus checkout.',
+  'Visit a neighborhood you have never explored before.': 'Explore area kota yang belum pernah kamu datengin.',
+  'Plan a short getaway and discover somewhere new.': 'Bikin short getaway ke tempat baru.',
+  'Find a new book and spend some time reading offline.': 'Cari buku baru dan baca sebentar tanpa scrolling.',
+  'Join a workshop and discover a skill you have always wanted.': 'Join workshop dan cobain skill yang pengin kamu pelajari.',
+  'Give your time to a cause that matters to you.': 'Luangin waktu buat kegiatan sosial yang kamu peduliin.',
+  'Get together and enjoy a friendly competition.': 'Kumpul bareng dan seru-seruan main board game.',
+  'Capture little moments around your neighborhood.': 'Capture momen kecil di sekitar rumah atau neighborhood kamu.',
+  'Make silly poses and bring home some memories.': 'Pose sesuka hati dan bawa pulang hasil photo booth.',
+  'Spend a little time caring for a public green space.': 'Luangin waktu buat bantu bersihin ruang hijau publik.',
+  'Try a breakfast spot you have not visited.': 'Cobain spot sarapan yang belum pernah kamu datengin.',
+  'Watch a local stage performance.': 'Nonton pertunjukan panggung lokal secara langsung.',
+  'Book a beginner-friendly activity or lesson.': 'Cobain kelas olahraga yang beginner-friendly.',
+  'Take a gentle offline break outdoors.': 'Ambil offline break di tempat outdoor yang nyaman.',
+  'Learn a new craft through an extended class.': 'Join kelas creative buat belajar craft baru.',
+  'Enjoy an in-person music performance.': 'Nikmatin live music langsung di venue.',
+  'Discover products from local makers.': 'Explore produk dan karya dari local makers.',
+  'Discover a destination on a planned day trip.': 'Explore destinasi lewat day trip yang udah direncanain.',
+  'Attend a free public talk or read a new topic.': 'Ikut public talk gratis atau baca topik baru.',
+  'Meet new people through a public community event.': 'Kenalan sama orang baru di event komunitas publik.',
+  'Plan a creative studio photo session.': 'Bikin plan sesi foto kreatif di studio.',
+};
+
+String dayloDataDescription(Map<String, dynamic>? data, {String fallback = ''}) {
+  final value = data?['description']?.toString() ?? fallback;
+  final source = data?['source'];
+  if (source != 'outside' && source != 'dayDrop' && data?['activityId'] == null) return value;
+  final split = value.indexOf('\n\nPlanned place: ');
+  if (split >= 0) {
+    final intro = value.substring(0, split);
+    return (_legacyDescriptions[intro] ?? intro) + value.substring(split);
+  }
+  return _legacyDescriptions[value] ?? value;
+}

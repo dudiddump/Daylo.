@@ -103,12 +103,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Send password reset link?'),
+        title: const Text('Kirim link reset password?'),
         content: Text('Send a reset email to $email?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: const Text('Batal'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -161,9 +161,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
-                  Text('Your account.', style: text.headlineLarge),
+                  Text('Akun kamu.', style: text.headlineLarge),
                   const SizedBox(height: 8),
-                  const Text('Your story, your rules.'),
+                  const Text('Atur akun dan privasi kamu.'),
                   const SizedBox(height: 24),
                   _card(
                     ListTile(
@@ -195,7 +195,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                       children: [
                         ListTile(
                           leading: const Icon(Icons.lock_outline),
-                          title: const Text('Change password'),
+                          title: const Text('Ganti password'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap:
                               _busy ||
@@ -208,7 +208,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                         const Divider(),
                         ListTile(
                           leading: const Icon(Icons.mail_outline),
-                          title: const Text('Send password reset email'),
+                          title: const Text('Kirim email reset password'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: _busy ? null : _resetPassword,
                         ),
@@ -219,7 +219,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     Column(
                       children: [
                         const ListTile(
-                          title: Text('Username login on this device'),
+                          title: Text('Login username di device ini'),
                           subtitle: Text(
                             'Optional: save one username and email locally on this private device. No password is stored. On a new device, use email first.',
                           ),
@@ -231,7 +231,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                                   LocalUsernameLogin.rememberCurrentUser,
                                   'Username login enabled on this device.',
                                 ),
-                          child: const Text('Enable / replace saved username'),
+                          child: const Text('Aktifkan / ganti username lokal'),
                         ),
                         TextButton(
                           onPressed: _busy
@@ -240,7 +240,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                                   LocalUsernameLogin.forget,
                                   'Saved username removed.',
                                 ),
-                          child: const Text('Forget saved username'),
+                          child: const Text('Hapus username tersimpan'),
                         ),
                       ],
                     ),
@@ -270,7 +270,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                           children: [
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text('Make me discoverable'),
+                              title: const Text('Bikin discoverable'),
                               subtitle: const Text(
                                 'Allow signed-in users to find your name, username and profile picture.',
                               ),
@@ -294,7 +294,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                                         _social.refreshDiscoverableProfile,
                                         'Public profile refreshed.',
                                       ),
-                                child: const Text('Refresh public profile'),
+                                child: const Text('Refresh profil'),
                               ),
                             const Text(
                               'Hiding removes you from search and hides your thumbnail. People who know your profile ID can still see your name, username, level and Canon Event count. Private account details and memories stay private.',
@@ -319,7 +319,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                         Icons.delete_outline,
                         color: Theme.of(context).colorScheme.error,
                       ),
-                      title: const Text('Delete account'),
+                      title: const Text('Hapus akun'),
                       subtitle: const Text(
                         'Permanently remove your account and private data.',
                       ),
@@ -367,7 +367,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Change password'),
+    title: const Text('Ganti password'),
     content: SingleChildScrollView(
       child: Form(
         key: _key,
@@ -379,7 +379,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'Current password'),
+              decoration: const InputDecoration(labelText: 'Password sekarang'),
               validator: (v) =>
                   (v ?? '').isEmpty ? 'Enter your password' : null,
             ),
@@ -389,7 +389,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'New password'),
+              decoration: const InputDecoration(labelText: 'Password baru'),
               validator: (v) => (v ?? '').length < 8
                   ? 'At least 8 characters'
                   : v == _current.text
@@ -403,7 +403,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               autocorrect: false,
               enableSuggestions: false,
               decoration: const InputDecoration(
-                labelText: 'Confirm new password',
+                labelText: 'Konfirmasi password baru',
               ),
               validator: (v) =>
                   v != _next.text ? 'Passwords do not match' : null,
@@ -415,7 +415,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: const Text('Batal'),
       ),
       TextButton(
         onPressed: () {

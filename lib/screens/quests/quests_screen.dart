@@ -1,4 +1,3 @@
-import '../../services/canon_service.dart';
 import '../vault/lore_vault_screen.dart';
 import '../../core/constants/activity_presentation.dart';
 import '../shared/quest_guide_panel.dart';
@@ -187,8 +186,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('New quest unlocked!'),
-        action: SnackBarAction(label: 'See quest', onPressed: () { if (context.mounted) openQuestDetails(context, id); }),
+        content: const Text('Quest baru unlocked!'),
+        action: SnackBarAction(label: 'Lihat quest', onPressed: () { if (context.mounted) openQuestDetails(context, id); }),
       ));
     });
   }
@@ -200,7 +199,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
       context: context,
 
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Drop this quest?'),
+        title: const Text('Drop quest ini?'),
 
         content: Text('Remove "$title" from My Quest Gueh?'),
 
@@ -210,7 +209,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               Navigator.pop(dialogContext, false);
             },
 
-            child: const Text('Keep it'),
+            child: const Text('Simpan aja'),
           ),
 
           TextButton(
@@ -218,7 +217,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               Navigator.pop(dialogContext, true);
             },
 
-            child: const Text('Remove'),
+            child: const Text('Hapus'),
           ),
         ],
       ),
@@ -312,7 +311,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
           const SizedBox(height: 24),
 
           Text(
-            data?['title']?.toString() ?? 'A little adventure awaits.',
+            data?['title']?.toString() ?? 'Ada adventure buat kamu.',
 
             style: GoogleFonts.sora(
               fontSize: 20,
@@ -325,8 +324,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
           const SizedBox(height: 12),
 
           Text(
-            data?['description']?.toString() ??
-                'Ready to discover your daily quest?',
+            dayloDataDescription(data, fallback: 'Ready buat DayDrop hari ini?'),
 
             style: GoogleFonts.plusJakartaSans(
               fontSize: 14,
@@ -419,7 +417,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               const SizedBox(height: 8),
             ],
             Text(
-              'Solo-friendly quests. Budget is fixed after reveal.',
+              'Quest bisa solo. Budget ga bisa diubah setelah reveal.',
               style: TextStyle(color: ink, fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -447,7 +445,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                       final high = int.tryParse(_budgetHigh.text.trim());
                       if (_dailyBudget == 'custom' &&
                           (low == null || high == null || low < 0 || high < low)) {
-                        showMessage('Enter a valid minimum and maximum budget.');
+                        showMessage('Isi range budget yang valid.');
                         return;
                       }
                       runAction(
@@ -499,7 +497,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
             OutlinedButton(
               style: OutlinedButton.styleFrom(foregroundColor: ink),
               onPressed: () => openQuestDetails(context, 'daily_$_dayKey'),
-              child: const Text('See quest'),
+              child: const Text('Lihat quest'),
             ),
             const SizedBox(height: 12),
 
@@ -573,8 +571,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
     const filters = {
       'all': 'All',
-      'active': 'In Progress',
-      'completed': 'Completed',
+      'active': 'On going',
+      'completed': 'Done',
     };
 
     return Wrap(
@@ -625,7 +623,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
     final title = data['title']?.toString() ?? 'Untitled Quest';
 
-    final description = data['description']?.toString() ?? '';
+    final description = dayloDataDescription(data);
 
     final source = data['source']?.toString();
 
@@ -710,7 +708,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                 if (source != 'dayDrop' && source != 'miniDrop' && active)
                   IconButton(
-                    tooltip: 'Delete quest',
+                    tooltip: 'Hapus quest',
 
                     onPressed: _isLoading
                         ? null
@@ -721,6 +719,12 @@ class _QuestsScreenState extends State<QuestsScreen> {
               ],
             ),
 
+            if (completed) ...[
+              const SizedBox(height: 12),
+              ClipRRect(borderRadius: BorderRadius.circular(12),
+                child: SizedBox(height: 116, child: QuestCanonPreview(
+                  key: ValueKey(doc.id), questId: doc.id, canonId: data['canonId']?.toString()))),
+            ],
             // DESCRIPTION
             if (description.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -812,11 +816,11 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                     Text(
                       completed
-                          ? 'Completed'
+                          ? 'Done'
                           : upcoming
                           ? 'Upcoming'
                           : active
-                          ? 'In Progress'
+                          ? 'On going'
                           : 'Unavailable',
 
                       style: typography.bodySmall?.copyWith(
@@ -857,10 +861,13 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                 icon: const Icon(Icons.add_a_photo_outlined, size: 20),
 
-                label: Text(upcoming ? 'Available after scheduled time' : 'Make it Canon'),
+                label: Text(upcoming ? 'Bisa submit setelah jadwal selesai' : 'Make it Canon'),
               )
             else if (completed)
-              Container(
+              InkWell(
+                onTap: () => showQuestDetails(doc),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
                 padding: const EdgeInsets.all(14),
 
                 decoration: BoxDecoration(
@@ -877,14 +884,14 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                     Expanded(
                       child: Text(
-                        'Canon Event unlocked!',
+                        'Canon Event unlocked! Tap buat lihat.',
 
                         style: typography.bodySmall,
                       ),
                     ),
                   ],
                 ),
-              ),
+              )),
           ],
         ),
       ),
@@ -902,21 +909,21 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
     switch (_questFilter) {
       case 'active':
-        title = 'No active quests.';
+        title = 'Belum ada quest aktif.';
 
-        description = 'Time to start a new adventure!';
+        description = 'Yuk, mulai adventure baru.';
 
         break;
 
       case 'completed':
-        title = 'No completed quests yet.';
+        title = 'Belum ada quest yang done.';
 
-        description = 'Make your first Canon Event.';
+        description = 'Bikin Canon Event pertama kamu.';
 
         break;
 
       default:
-        title = 'Your story starts here.';
+        title = 'Mulai quest pertama kamu.';
 
         description =
             'Create a quest or find '
@@ -986,9 +993,9 @@ class _QuestsScreenState extends State<QuestsScreen> {
         children: [
           if (filtered.length > 2)
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              Text('Swipe for more', style: theme.textTheme.labelSmall),
+              Text('Geser buat lihat lagi', style: theme.textTheme.labelSmall),
               IconButton(
-                tooltip: 'Next quests',
+                tooltip: 'Quest berikutnya',
                 onPressed: () {
                   if (!_questScroll.hasClients) return;
                   final position = _questScroll.position;
@@ -1033,7 +1040,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                             child: SizedBox(
                               width: double.infinity, height: 80,
                               child: completed
-                                ? _QuestPhotoPreview(key: ValueKey(doc.id), canonId: (data['canonId'] ?? doc.id).toString())
+                                ? QuestCanonPreview(key: ValueKey(doc.id), questId: doc.id, canonId: data['canonId']?.toString())
                                 : ColoredBox(
                                     color: theme.colorScheme.primary.withValues(alpha: .09),
                                     child: Icon(Icons.flag_outlined, color: theme.colorScheme.primary),
@@ -1048,11 +1055,11 @@ class _QuestsScreenState extends State<QuestsScreen> {
                           Text(dayloDataTitle(data), style: theme.textTheme.titleSmall,
                             maxLines: 2, overflow: TextOverflow.ellipsis),
                           const Spacer(),
-                          Text(completed ? '✓ Completed' : 'In progress',
+                          Text(completed ? '✓ Done' : 'On going',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: completed ? completedAccent : theme.colorScheme.primary)),
                           Row(children: [
-                            Expanded(child: Text('See details', style: theme.textTheme.labelSmall)),
+                            Expanded(child: Text('Lihat detail', style: theme.textTheme.labelSmall)),
                             const Icon(Icons.chevron_right, size: 16),
                           ]),
                         ]),
@@ -1135,7 +1142,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   children: [
                     Expanded(
                       child: buildStat(
-                        'In Progress',
+                        'On going',
                         activeCount,
                         Icons.pending_outlined,
                       ),
@@ -1145,7 +1152,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
                     Expanded(
                       child: buildStat(
-                        'Completed',
+                        'Done',
                         completedCount,
                         Icons.check_circle_outline,
                       ),
@@ -1266,7 +1273,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   ),
 
                   IconButton(
-                    tooltip: 'Create quest',
+                    tooltip: 'Bikin quest',
 
                     onPressed: _isLoading ? null : createQuest,
 
@@ -1284,7 +1291,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               const SizedBox(height: 10),
 
               Text(
-                'Your story, your own missions.',
+                'Quest pilihan kamu sendiri.',
 
                 style: typography.bodySmall,
               ),
@@ -1307,11 +1314,11 @@ class _QuestsScreenState extends State<QuestsScreen> {
               const SizedBox(height: 28),
               Row(key: _sharedAnchor, children: [
                 Expanded(child: Text('SharedLore', style: typography.headlineSmall)),
-                IconButton(tooltip: 'Create SharedLore',
+                IconButton(tooltip: 'Bikin SharedLore',
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CastScreen(showPlans: true))),
                   icon: const Icon(Icons.add)),
               ]),
-              Text('Make plans, then make them canon.', style: typography.bodySmall),
+              Text('Bikin plan bareng, terus Make it Canon.', style: typography.bodySmall),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CastScreen(showPlans: true))), icon: const Icon(Icons.people_outline), label: const Text('Duo'))),
@@ -1322,15 +1329,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
               UpcomingSharedLore(savedQuestIds: quests.map((q) => q.id).toSet()),
               for (final q in quests.where((q) => q.data()['source'] == 'sharedLore')) buildQuestCard(q),
 
-              const SizedBox(height: 16),
-
-              Text(
-                'Every little adventure counts.',
-
-                textAlign: TextAlign.center,
-
-                style: typography.bodySmall,
-              ),
             ],
           ),
         );
@@ -1387,39 +1385,6 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
 // CREATE QUEST DIALOG
 
-class _QuestPhotoPreview extends StatefulWidget {
-  final String canonId;
-  const _QuestPhotoPreview({super.key, required this.canonId});
-  @override
-  State<_QuestPhotoPreview> createState() => _QuestPhotoPreviewState();
-}
-
-class _QuestPhotoPreviewState extends State<_QuestPhotoPreview> {
-  late Stream<DocumentSnapshot<Map<String, dynamic>>> _stream =
-      CanonService().watchCanonEvent(widget.canonId);
-
-  @override
-  void didUpdateWidget(covariant _QuestPhotoPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.canonId != widget.canonId) {
-      _stream = CanonService().watchCanonEvent(widget.canonId);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-    stream: _stream,
-    builder: (context, snapshot) {
-      final id = snapshot.data?.data()?['photoId']?.toString() ?? '';
-      if (id.isEmpty) {
-        return ColoredBox(color: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
-          child: const Icon(Icons.image_outlined));
-      }
-      return CanonPhoto(photoId: id, compact: true);
-    },
-  );
-}
-
 class CreateQuestDialog extends StatefulWidget {
   const CreateQuestDialog({super.key});
 
@@ -1445,7 +1410,7 @@ class _CreateQuestDialogState extends State<CreateQuestDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Create a new quest'),
+      title: const Text('Bikin quest baru'),
 
       content: SingleChildScrollView(
         child: Form(
@@ -1461,9 +1426,9 @@ class _CreateQuestDialogState extends State<CreateQuestDialog> {
                 maxLength: 80,
 
                 decoration: const InputDecoration(
-                  labelText: 'Quest name',
+                  labelText: 'Nama quest',
 
-                  hintText: 'What do you wanna do?',
+                  hintText: 'Mau ngapain?',
                 ),
 
                 validator: (value) {
@@ -1485,9 +1450,9 @@ class _CreateQuestDialogState extends State<CreateQuestDialog> {
                 maxLength: 300,
 
                 decoration: const InputDecoration(
-                  labelText: 'Description',
+                  labelText: 'Deskripsi',
 
-                  hintText: 'A little more detail...',
+                  hintText: 'Tambah detail...',
                 ),
               ),
             ],
@@ -1501,7 +1466,7 @@ class _CreateQuestDialogState extends State<CreateQuestDialog> {
             Navigator.pop(context);
           },
 
-          child: const Text('Cancel'),
+          child: const Text('Batal'),
         ),
 
         TextButton(
@@ -1517,7 +1482,7 @@ class _CreateQuestDialogState extends State<CreateQuestDialog> {
             });
           },
 
-          child: const Text('Create Quest'),
+          child: const Text('Bikin quest'),
         ),
       ],
     );

@@ -52,7 +52,7 @@ class QuestGuidePanel extends StatelessWidget {
                     : 'Solo-friendly. Bring company if suitable.',
               ),
               if (people != null && people! < minimum)
-                const Text('Invite another person before starting this quest.'),
+                const Text('Ajak minimal satu teman sebelum mulai quest ini.'),
               if (guide != null)
                 for (var i = 0; i < guide.steps.length; i++)
                   Padding(
@@ -60,7 +60,7 @@ class QuestGuidePanel extends StatelessWidget {
                     child: Text('${i + 1}. ${guide.steps[i]}'),
                   ),
               const SizedBox(height: 18),
-              Text('Where to go?', style: theme.textTheme.titleMedium),
+              Text('Mau ke mana?', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               const DayloMapsAreaPicker(),
               // DAYLO_GEOAPIFY_GUIDE

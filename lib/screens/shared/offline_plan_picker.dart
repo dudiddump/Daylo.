@@ -12,7 +12,7 @@ class OfflinePlanPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('What do you want more of?', style: type.titleMedium),
+        Text('Mau lebih sering ngapain?', style: type.titleMedium),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final item in OfflinePlan.focuses.entries)
@@ -20,7 +20,7 @@ class OfflinePlanPicker extends StatelessWidget {
               onSelected: (_) => onChanged(OfflinePlan(focus: item.key, barrier: plan.barrier, goal: plan.goal))),
         ]),
         const SizedBox(height: 20),
-        Text("What's stopping you?", style: type.titleMedium),
+        Text("Apa yang bikin kamu susah keluar?", style: type.titleMedium),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final item in OfflinePlan.barriers.entries)
@@ -28,7 +28,7 @@ class OfflinePlanPicker extends StatelessWidget {
               onSelected: (_) => onChanged(OfflinePlan(focus: plan.focus, barrier: item.key, goal: plan.goal))),
         ]),
         const SizedBox(height: 20),
-        Text('How many offline quests this week?', style: type.titleMedium),
+        Text('Target quest minggu ini?', style: type.titleMedium),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
           for (final goal in OfflinePlan.goals)
@@ -37,7 +37,7 @@ class OfflinePlanPicker extends StatelessWidget {
               onSelected: (_) => onChanged(OfflinePlan(focus: plan.focus, barrier: plan.barrier, goal: goal))),
         ]),
         const SizedBox(height: 12),
-        Text('Start small. Change your goal anytime in The Plot. Preferences stay on this device.',
+        Text('Mulai pelan-pelan. Goal bisa diubah di The Plot. Preferensi tersimpan di device ini.',
           style: type.bodySmall),
       ],
     );

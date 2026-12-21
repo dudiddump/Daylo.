@@ -166,14 +166,14 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
           child: Image.memory(bytes, fit: BoxFit.contain),
         )),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
           TextButton(onPressed: () async {
             await Clipboard.setData(ClipboardData(text: text));
             if (dialogContext.mounted) Navigator.pop(dialogContext, false);
             if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Recap text copied.')));
+              const SnackBar(content: Text('Teks recap udah di-copy.')));
           }, child: const Text('Copy text')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Share image')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Share gambar')),
         ],
       ));
       if (send != true || !mounted) return;
@@ -185,7 +185,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
       ));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not share recap. Try again.')));
+        const SnackBar(content: Text('Gagal share recap. Coba lagi.')));
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -222,7 +222,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                 const SizedBox(height: 10),
                 Text('$_title.', style: theme.textTheme.headlineLarge),
                 const SizedBox(height: 8),
-                Text(widget.weekly ? 'Look back at the moments you made time for.' : 'Look at all the things you did offline.'),
+                Text(widget.weekly ? 'Lihat lagi momen minggu ini.' : 'Lihat lagi kegiatan offline hari ini.'),
                 const SizedBox(height: 24),
                 _card(
                   Row(
@@ -310,7 +310,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                         const SizedBox(height: 12),
                         if (docs.isEmpty)
                           _card(
-                            Text(widget.weekly ? 'No completed quests for this week yet. Start when you’re ready.' : 'No completed quests for this day yet.'),
+                            Text(widget.weekly ? 'Belum ada quest yang done minggu ini.' : 'Belum ada quest yang done hari ini.'),
                           ),
                         ...docs.map(
                           (d) => Padding(
@@ -339,7 +339,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                   stream: _memories,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
-                      return _card(const Text('Could not load memories.'));
+                      return _card(const Text('Memory gagal di-load.'));
                     }
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -349,7 +349,7 @@ class _DayRecapScreenState extends State<DayRecapScreen> {
                         .toList();
                     if (docs.isEmpty) {
                       return _card(
-                        Text(widget.weekly ? 'No saved memories for this week.' : 'No saved memories for this day.'),
+                        Text(widget.weekly ? 'Belum ada memory minggu ini.' : 'Belum ada memory hari ini.'),
                       );
                     }
                     final places = <String>{};

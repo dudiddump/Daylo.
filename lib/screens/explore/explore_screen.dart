@@ -11,7 +11,7 @@ import '../shared/live_places_panel.dart';
 import 'activity_detail_screen.dart';
 
 const _categories = <String, String>{
-  'all': 'All vibes',
+  'all': 'Semua vibes',
   'nature': 'Nature',
   'food': 'Food',
   'art': 'Art',
@@ -27,15 +27,15 @@ const _categories = <String, String>{
   'photo': 'Photography',
 };
 const _budgets = <String, String>{
-  'any': 'Any budget',
+  'any': 'Bebas budget',
   'free': 'Free',
   'student': 'Student · Rp1–100K',
   'little': 'Little treat · Rp100–500K',
   'main': 'Main character · Rp500K+',
-  'custom': 'Custom budget',
+  'custom': 'Budget custom',
 };
 
-const _times = <int, String>{0: 'Any time', 15: '15 min', 30: '30 min', 60: '1 hour', 480: 'A whole day'};
+const _times = <int, String>{0: 'Bebas waktu', 15: '15 min', 30: '30 min', 60: '1 jam', 480: 'Seharian'};
 
 class _ExploreFilters {
   final String area, category, party, budget;
@@ -60,7 +60,7 @@ class _ExploreFilters {
   int get multiplier => total ? people : 1;
   String get budgetText => budget == 'custom'
       ? '${dayloMoney(low)}–${dayloMoney(high)}'
-      : (_budgets[budget] ?? 'Any budget');
+      : (_budgets[budget] ?? 'Bebas budget');
   num get cap => switch (budget) {
     'free' => 0,
     'student' => 100000,
@@ -203,7 +203,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Choose your adventure', style: Theme.of(ctx).textTheme.titleLarge),
+          Text('Pilih adventure', style: Theme.of(ctx).textTheme.titleLarge),
           for (final a in choices)
             ListTile(title: Text(a.displayTitle), subtitle: Text(a.priceLabel),
               onTap: () => Navigator.pop(ctx, a)),
@@ -344,7 +344,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 Text(a.duration, style: theme.textTheme.bodySmall),
                 if (over)
                   Text(
-                    'Some options exceed your budget.',
+                    'Beberapa opsi di atas budget kamu.',
                     style: theme.textTheme.bodySmall,
                   ),
               ],
@@ -391,7 +391,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Find something worth going out for.',
+            'Cari spot seru buat keluar hari ini.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -435,7 +435,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Text('How much time have you got?', style: theme.textTheme.titleSmall),
+          Text('Punya waktu berapa lama?', style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 4, children: [
             for (final item in _times.entries)
@@ -456,8 +456,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: _showPlaces
-                  ? 'Search these places'
-                  : 'Search adventures',
+                  ? 'Cari spot di sini'
+                  : 'Cari adventure',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: query.isEmpty
                   ? null
@@ -471,11 +471,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
           const SizedBox(height: 20),
           if (_showPlaces) ...[
             if (chosen == null) ...[
-              const _EmptyState(message: 'No mapped places for these filters.'),
-              OutlinedButton(onPressed: () => _switch(false), child: const Text('See adventures instead')),
+              const _EmptyState(message: 'Belum ada spot yang cocok sama filter ini.'),
+              OutlinedButton(onPressed: () => _switch(false), child: const Text('Cek Adventures aja')),
             ]
             else ...[
-              Text('Find a place', style: theme.textTheme.titleMedium),
+              Text('Cari tempat', style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 key: ValueKey(chosen.id),
@@ -500,7 +500,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                grouped ? 'Choose your adventure after selecting a place.' : dayloPriceLabel(
+                grouped ? 'Pilih adventure setelah pilih tempat.' : dayloPriceLabel(
                   chosen.id,
                   chosen.minCost,
                   chosen.maxCost,
@@ -514,7 +514,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       DayloPriceKind.estimated &&
                   chosen.maxCost * _filters.multiplier > _filters.cap)
                 Text(
-                  'Some options exceed your budget.',
+                  'Beberapa opsi di atas budget kamu.',
                   style: theme.textTheme.bodySmall,
                 ),
               const SizedBox(height: 16),
@@ -535,7 +535,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             const SizedBox(height: 6),
             if (ideas.isEmpty)
               const _EmptyState(
-                message: 'No adventures found. Try changing your filters.',
+                message: 'Belum ada adventure yang cocok. Coba ganti filter.',
               ),
             for (final a in ideas) _adventure(a),
           ],
@@ -670,7 +670,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Make it your kind of day.',
+                        'Atur plan sesuai mood kamu.',
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
@@ -707,9 +707,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                       },
                     ),
                     const SizedBox(height: 18),
-                    _dropdown('Time available', '$_minutes', {for (final entry in _times.entries) '${entry.key}': entry.value}, (v) { if (v != null) setState(() => _minutes = int.parse(v)); }),
+                    _dropdown('Waktu luang', '$_minutes', {for (final entry in _times.entries) '${entry.key}': entry.value}, (v) { if (v != null) setState(() => _minutes = int.parse(v)); }),
                     const SizedBox(height: 16),
-                    Text("Who's coming?", style: theme.textTheme.titleSmall),
+                    Text("Mau bareng siapa?", style: theme.textTheme.titleSmall),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -726,7 +726,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Expanded(child: Text('People (including you)')),
+                          const Expanded(child: Text('Jumlah orang (termasuk kamu)')),
                           IconButton(
                             onPressed: _group > 3
                                 ? () => setState(() => _group--)
@@ -788,7 +788,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       spacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text('Per person'),
+                          label: const Text('Per orang'),
                           selected: !_total,
                           onSelected: (_) => setState(() => _total = false),
                         ),
@@ -801,7 +801,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Prices are activity estimates. Confirm the actual venue price before going.',
+                      'Harga ini estimasi. Cek harga asli tempatnya sebelum berangkat.',
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 20),
@@ -823,7 +823,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: _apply,
-                          child: const Text('Show results'),
+                          child: const Text('Lihat hasil'),
                         ),
                       ),
                     ],

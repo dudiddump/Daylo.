@@ -4,17 +4,17 @@ class ActivityCatalog {
   static const activities = <Activity>[
     Activity(
       id: 'nature_04', title: '15-Minute Fresh Air', category: 'nature',
-      description: 'Put your phone away and take a short walk somewhere safe and nearby.',
+      description: 'Taruh HP dulu, jalan santai di tempat aman dekat kamu.',
       minCost: 0, maxCost: 0, duration: '15 minutes', mapsQuery: 'public park',
     ),
     Activity(
       id: 'creative_04', title: 'Pocket Sketch', category: 'creative',
-      description: 'Take a piece of paper and sketch an everyday object without scrolling.',
+      description: 'Ambil kertas, sketch benda di sekitar tanpa scrolling.',
       minCost: 0, maxCost: 0, duration: '10 minutes', mapsQuery: '',
     ),
     Activity(
       id: 'photo_04', title: 'Little Details', category: 'photography',
-      description: 'Notice three interesting details nearby and capture one photo to remember.',
+      description: 'Cari tiga detail menarik di sekitar, capture satu buat memory.',
       minCost: 0, maxCost: 0, duration: '15 minutes', mapsQuery: 'public garden',
     ),
     Activity(
@@ -22,8 +22,7 @@ class ActivityCatalog {
       title: 'Sunset Picnic',
       category: 'nature',
       description:
-          'Bring some snacks, find a cozy spot, '
-          'and enjoy the golden hour.',
+          'Bawa snack, cari spot cozy, nikmatin golden hour.',
       minCost: 0,
       maxCost: 50000,
       duration: '1 - 2 hours',
@@ -34,8 +33,7 @@ class ActivityCatalog {
       title: 'Morning Walk',
       category: 'nature',
       description:
-          'Start your day with fresh air and '
-          'a peaceful walk outside.',
+          'Start hari kamu dengan fresh air dan jalan santai.',
       minCost: 0,
       maxCost: 0,
       duration: '30 - 60 minutes',
@@ -46,8 +44,7 @@ class ActivityCatalog {
       title: 'Cafe Hopping',
       category: 'food',
       description:
-          'Discover a new cafe and try '
-          'something you have never ordered.',
+          'Cobain cafe baru dan order sesuatu yang belum pernah kamu pesan.',
       minCost: 25000,
       maxCost: 100000,
       duration: '1 - 3 hours',
@@ -58,8 +55,7 @@ class ActivityCatalog {
       title: 'Street Food Hunt',
       category: 'food',
       description:
-          'Explore local street food and '
-          'find your new favorite snack.',
+          'Hunting jajanan lokal, siapa tahu nemu snack favorit baru.',
       minCost: 10000,
       maxCost: 75000,
       duration: '1 - 2 hours',
@@ -70,8 +66,7 @@ class ActivityCatalog {
       title: 'Museum Date',
       category: 'art',
       description:
-          'Spend an afternoon discovering '
-          'art, history, and culture.',
+          'Explore seni, sejarah, dan budaya di museum.',
       minCost: 0,
       maxCost: 50000,
       duration: '1 - 3 hours',
@@ -82,8 +77,7 @@ class ActivityCatalog {
       title: 'Gallery Hopping',
       category: 'art',
       description:
-          'Visit an art gallery and discover '
-          'something that inspires you.',
+          'Mampir ke gallery dan cari karya yang bikin kamu inspired.',
       minCost: 0,
       maxCost: 100000,
       duration: '1 - 2 hours',
@@ -94,8 +88,7 @@ class ActivityCatalog {
       title: 'Badminton Session',
       category: 'sports',
       description:
-          'Get moving and challenge '
-          'your favorite people.',
+          'Ajak bestie main badminton dan gerak bareng.',
       minCost: 25000,
       maxCost: 100000,
       duration: '1 - 2 hours',
@@ -107,8 +100,7 @@ class ActivityCatalog {
       title: 'Cycling Day',
       category: 'sports',
       description:
-          'Explore a new route and '
-          'enjoy the outdoors.',
+          'Cobain rute sepeda baru sambil nikmatin outdoor.',
       minCost: 0,
       maxCost: 100000,
       duration: '1 - 2 hours',
@@ -119,8 +111,7 @@ class ActivityCatalog {
       title: 'Mindful Morning',
       category: 'wellness',
       description:
-          'Take a quiet moment to breathe '
-          'and reconnect with yourself.',
+          'Ambil waktu tenang buat tarik napas dan reconnect sama diri sendiri.',
       minCost: 0,
       maxCost: 0,
       duration: '30 minutes',
@@ -131,8 +122,7 @@ class ActivityCatalog {
       title: 'Spa Day',
       category: 'wellness',
       description:
-          'Give yourself a relaxing '
-          'little treat.',
+          'Saatnya kasih diri sendiri little treat yang relaxing.',
       minCost: 150000,
       maxCost: 500000,
       duration: '1 - 3 hours',
@@ -143,8 +133,7 @@ class ActivityCatalog {
       title: 'Pottery Workshop',
       category: 'creative',
       description:
-          'Make something with your hands '
-          'and take home a new memory.',
+          'Bikin karya pottery sendiri dan bawa pulang memory baru.',
       minCost: 150000,
       maxCost: 350000,
       duration: '2 - 3 hours',
@@ -155,8 +144,7 @@ class ActivityCatalog {
       title: 'Sketch Outside',
       category: 'creative',
       description:
-          'Bring a notebook and draw '
-          'whatever catches your eye.',
+          'Bawa notebook, gambar apa aja yang menarik perhatian kamu.',
       minCost: 0,
       maxCost: 0,
       duration: '30 - 60 minutes',
@@ -167,8 +155,7 @@ class ActivityCatalog {
       title: 'Movie Night',
       category: 'entertainment',
       description:
-          'Put your phone away and '
-          'enjoy a movie on the big screen.',
+          'Pause scrolling, nikmatin film di layar lebar.',
       minCost: 35000,
       maxCost: 150000,
       duration: '2 - 3 hours',
@@ -179,8 +166,7 @@ class ActivityCatalog {
       title: 'Karaoke Night',
       category: 'entertainment',
       description:
-          'Sing your favorite songs '
-          'with your favorite people.',
+          'Nyanyi lagu favorit bareng orang favorit kamu.',
       minCost: 50000,
       maxCost: 200000,
       duration: '1 - 3 hours',
@@ -192,8 +178,7 @@ class ActivityCatalog {
       title: 'Thrift Hunt',
       category: 'shopping',
       description:
-          'Find unique pieces and '
-          'give them a second life.',
+          'Hunting barang unik dan kasih mereka second life.',
       minCost: 25000,
       maxCost: 250000,
       duration: '1 - 3 hours',
@@ -204,8 +189,7 @@ class ActivityCatalog {
       title: 'Window Shopping',
       category: 'shopping',
       description:
-          'Explore new stores without '
-          'committing to a purchase.',
+          'Lihat-lihat toko baru tanpa harus checkout.',
       minCost: 0,
       maxCost: 0,
       duration: '1 - 2 hours',
@@ -216,8 +200,7 @@ class ActivityCatalog {
       title: 'Explore Your City',
       category: 'travel',
       description:
-          'Visit a neighborhood you '
-          'have never explored before.',
+          'Explore area kota yang belum pernah kamu datengin.',
       minCost: 0,
       maxCost: 100000,
       duration: '2 - 4 hours',
@@ -228,8 +211,7 @@ class ActivityCatalog {
       title: 'Weekend Escape',
       category: 'travel',
       description:
-          'Plan a short getaway and '
-          'discover somewhere new.',
+          'Bikin short getaway ke tempat baru.',
       minCost: 500000,
       maxCost: 1500000,
       duration: '1 - 2 days',
@@ -240,8 +222,7 @@ class ActivityCatalog {
       title: 'Library Date',
       category: 'learning',
       description:
-          'Find a new book and spend '
-          'some time reading offline.',
+          'Cari buku baru dan baca sebentar tanpa scrolling.',
       minCost: 0,
       maxCost: 0,
       duration: '1 - 2 hours',
@@ -252,8 +233,7 @@ class ActivityCatalog {
       title: 'Learn Something New',
       category: 'learning',
       description:
-          'Join a workshop and discover '
-          'a skill you have always wanted.',
+          'Join workshop dan cobain skill yang pengin kamu pelajari.',
       minCost: 0,
       maxCost: 500000,
       duration: '2 - 4 hours',
@@ -264,8 +244,7 @@ class ActivityCatalog {
       title: 'Volunteer Day',
       category: 'social',
       description:
-          'Give your time to a cause '
-          'that matters to you.',
+          'Luangin waktu buat kegiatan sosial yang kamu peduliin.',
       minCost: 0,
       maxCost: 0,
       duration: '2 - 4 hours',
@@ -276,8 +255,7 @@ class ActivityCatalog {
       title: 'Board Game Hangout',
       category: 'social',
       description:
-          'Get together and enjoy '
-          'a friendly competition.',
+          'Kumpul bareng dan seru-seruan main board game.',
       minCost: 25000,
       maxCost: 100000,
       duration: '1 - 3 hours',
@@ -289,8 +267,7 @@ class ActivityCatalog {
       title: 'Photo Walk',
       category: 'photography',
       description:
-          'Capture little moments '
-          'around your neighborhood.',
+          'Capture momen kecil di sekitar rumah atau neighborhood kamu.',
       minCost: 0,
       maxCost: 0,
       duration: '1 - 2 hours',
@@ -301,8 +278,7 @@ class ActivityCatalog {
       title: 'Photo Booth Memories',
       category: 'photography',
       description:
-          'Make silly poses and '
-          'bring home some memories.',
+          'Pose sesuka hati dan bawa pulang hasil photo booth.',
       minCost: 25000,
       maxCost: 100000,
       duration: '30 - 60 minutes',
@@ -313,7 +289,7 @@ class ActivityCatalog {
       id: 'nature_03',
       title: 'Park Cleanup',
       category: 'nature',
-      description: 'Spend a little time caring for a public green space.',
+      description: 'Luangin waktu buat bantu bersihin ruang hijau publik.',
       minCost: 0,
       maxCost: 0,
       duration: '15 - 30 minutes',
@@ -324,7 +300,7 @@ class ActivityCatalog {
       id: 'food_03',
       title: 'Breakfast Discovery',
       category: 'food',
-      description: 'Try a breakfast spot you have not visited.',
+      description: 'Cobain spot sarapan yang belum pernah kamu datengin.',
       minCost: 15000,
       maxCost: 75000,
       duration: '30 - 60 minutes',
@@ -335,7 +311,7 @@ class ActivityCatalog {
       id: 'art_03',
       title: 'Live Theatre Night',
       category: 'art',
-      description: 'Watch a local stage performance.',
+      description: 'Nonton pertunjukan panggung lokal secara langsung.',
       minCost: 100000,
       maxCost: 450000,
       duration: '2 - 3 hours',
@@ -346,7 +322,7 @@ class ActivityCatalog {
       id: 'sports_03',
       title: 'Try a New Sport',
       category: 'sports',
-      description: 'Book a beginner-friendly activity or lesson.',
+      description: 'Cobain kelas olahraga yang beginner-friendly.',
       minCost: 100000,
       maxCost: 350000,
       duration: '1 - 2 hours',
@@ -357,7 +333,7 @@ class ActivityCatalog {
       id: 'wellness_03',
       title: 'Slow Afternoon',
       category: 'wellness',
-      description: 'Take a gentle offline break outdoors.',
+      description: 'Ambil offline break di tempat outdoor yang nyaman.',
       minCost: 0,
       maxCost: 0,
       duration: '15 - 30 minutes',
@@ -368,7 +344,7 @@ class ActivityCatalog {
       id: 'creative_03',
       title: 'Creative Masterclass',
       category: 'creative',
-      description: 'Learn a new craft through an extended class.',
+      description: 'Join kelas creative buat belajar craft baru.',
       minCost: 350000,
       maxCost: 800000,
       duration: '3 - 5 hours',
@@ -379,7 +355,7 @@ class ActivityCatalog {
       id: 'entertainment_03',
       title: 'Live Music Outing',
       category: 'entertainment',
-      description: 'Enjoy an in-person music performance.',
+      description: 'Nikmatin live music langsung di venue.',
       minCost: 50000,
       maxCost: 300000,
       duration: '1 - 3 hours',
@@ -390,7 +366,7 @@ class ActivityCatalog {
       id: 'shopping_03',
       title: 'Local Makers Market',
       category: 'shopping',
-      description: 'Discover products from local makers.',
+      description: 'Explore produk dan karya dari local makers.',
       minCost: 0,
       maxCost: 100000,
       duration: '1 - 2 hours',
@@ -401,7 +377,7 @@ class ActivityCatalog {
       id: 'travel_03',
       title: 'Guided Day Trip',
       category: 'travel',
-      description: 'Discover a destination on a planned day trip.',
+      description: 'Explore destinasi lewat day trip yang udah direncanain.',
       minCost: 300000,
       maxCost: 900000,
       duration: '4 - 8 hours',
@@ -412,7 +388,7 @@ class ActivityCatalog {
       id: 'learning_03',
       title: 'Free Learning Hour',
       category: 'learning',
-      description: 'Attend a free public talk or read a new topic.',
+      description: 'Ikut public talk gratis atau baca topik baru.',
       minCost: 0,
       maxCost: 0,
       duration: '30 - 60 minutes',
@@ -423,7 +399,7 @@ class ActivityCatalog {
       id: 'social_03',
       title: 'Community Meetup',
       category: 'social',
-      description: 'Meet new people through a public community event.',
+      description: 'Kenalan sama orang baru di event komunitas publik.',
       minCost: 0,
       maxCost: 100000,
       duration: '1 - 2 hours',
@@ -434,7 +410,7 @@ class ActivityCatalog {
       id: 'photo_03',
       title: 'Photo Studio Session',
       category: 'photography',
-      description: 'Plan a creative studio photo session.',
+      description: 'Bikin plan sesi foto kreatif di studio.',
       minCost: 250000,
       maxCost: 750000,
       duration: '1 - 2 hours',

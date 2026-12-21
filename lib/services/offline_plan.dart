@@ -8,16 +8,16 @@ class OfflinePlan {
   const OfflinePlan({this.focus = 'explore', this.barrier = 'ideas', this.goal = 3});
 
   static const focuses = <String, String>{
-    'explore': 'Try new things',
-    'move': 'Move more',
-    'connect': 'See my people',
-    'unwind': 'Slow down',
+    'explore': 'Cobain hal baru',
+    'move': 'Lebih aktif',
+    'connect': 'Ketemu teman',
+    'unwind': 'Slow down dulu',
   };
   static const barriers = <String, String>{
-    'time': 'Not enough time',
-    'budget': 'On a budget',
-    'company': 'No one to go with',
-    'ideas': 'No idea what to do',
+    'time': 'Waktu mepet',
+    'budget': 'Budget terbatas',
+    'company': 'Ga ada teman jalan',
+    'ideas': 'Bingung mau ngapain',
   };
   static const goals = [1, 3, 5];
 
@@ -28,10 +28,10 @@ class OfflinePlan {
     _ => {'art', 'travel', 'learning', 'photography', 'photo'},
   };
   String get prompt => switch (barrier) {
-    'time' => 'Got 15 minutes? A small offline moment counts.',
-    'budget' => 'No big spend needed. Find a free adventure.',
-    'company' => 'Solo plans count, too.',
-    _ => 'Pick one thing worth leaving your scroll for.',
+    'time' => 'Punya 15 menit? Yuk, ambil offline break.',
+    'budget' => 'Lagi on a budget? Cari adventure gratis yuk.',
+    'company' => 'Solo date juga seru, kok.',
+    _ => 'Cari satu adventure buat pause scrolling hari ini.',
   };
   int get initialMinutes => barrier == 'time' ? 30 : 0;
   String get initialBudget => barrier == 'budget' ? 'free' : 'any';

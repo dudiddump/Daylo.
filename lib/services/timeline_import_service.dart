@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show compute;
 
@@ -10,39 +11,58 @@ class TimelineImportService {
   static const _maxBytes = 25 * 1024 * 1024;
   static const boxName = 'daylo_timeline_summaries';
 
+  static Future<Box<String>>? _opening;
+  static final _changes = StreamController<({String uid, Map<String, int>? summary})>.broadcast();
+  static String _fallbackKey(String uid) => '${key(uid)}_fallback';
+
+  /// Notifies open Footprint views only after a verified local write or clear.
+  static Stream<Map<String, int>?> changes(String uid) => _changes.stream
+      .where((event) => event.uid == uid).map((event) => event.summary);
+
   static Future<Box<String>> _box() async {
-    if (Hive.isBoxOpen(boxName)) {
-      return Hive.box<String>(boxName);
+    if (Hive.isBoxOpen(boxName)) return Hive.box<String>(boxName);
+    try {
+      return await (_opening ??= _open());
+    } finally {
+      _opening = null;
     }
+  }
+
+  static Future<Box<String>> _open() async {
     await Hive.initFlutter();
     return Hive.openBox<String>(boxName);
   }
 
-  static Future<Map<String, int>?> read(String uid) async {
-    String? raw;
-    var hiveUnavailable = false;
-    try {
-      raw = (await _box()).get(key(uid));
-    } catch (_) {
-      hiveUnavailable = true;
-      // Older installations can still read their previous local summary.
-    }
-    if (raw == null) {
-      final prefs = await SharedPreferences.getInstance();
-      raw = prefs.getString(key(uid));
-    }
-    if (raw == null) {
-      if (hiveUnavailable) {
-        throw StateError('Could not open local Timeline storage.');
-      }
-      return null;
-    }
+  static Map<String, int> _decode(String raw) {
     final value = jsonDecode(raw) as Map<String, dynamic>;
     return {
       'visits': value['visits'] as int,
       'places': value['places'] as int,
       'unidentified': value['unidentified'] as int,
     };
+  }
+
+  static Future<Map<String, int>?> read(String uid) async {
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      // A verified fallback write is newer than any older Hive copy.
+      final fallback = prefs.getString(_fallbackKey(uid));
+      if (fallback != null) return _decode(fallback);
+    } catch (_) {
+      // Storage backends can fail independently. Try Hive too.
+    }
+    var hiveUnavailable = false;
+    String? raw;
+    try {
+      raw = (await _box()).get(key(uid));
+    } catch (_) {
+      hiveUnavailable = true;
+    }
+    raw ??= prefs?.getString(key(uid));
+    if (raw != null) return _decode(raw);
+    if (hiveUnavailable) throw StateError('Could not open local Timeline storage.');
+    return null;
   }
 
   static Future<Map<String, int>?> pick() async {
@@ -127,29 +147,49 @@ class TimelineImportService {
   }
 
   static Future<void> save(String uid, Map<String, int> summary) async {
-    final box = await _box();
     final encoded = jsonEncode(summary);
-    await box.put(key(uid), encoded);
-    if (box.get(key(uid)) != encoded) {
-      throw StateError('Could not save summary to device storage.');
-    }
-    // The new copy is saved. Removing the outdated legacy copy is best effort.
+    var hiveSaved = false;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(key(uid));
+      final box = await _box();
+      await box.put(key(uid), encoded);
+      hiveSaved = box.get(key(uid)) == encoded;
     } catch (_) {
-      // Never report a successful Hive write as failed due to legacy cleanup.
+      // A small summary can still be persisted in preferences.
     }
+    if (hiveSaved) {
+      // Remove a newer-fallback override only after the primary write succeeds.
+      // If preferences are not writable, verify that read still sees the new data.
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_fallbackKey(uid));
+        await prefs.remove(key(uid));
+      } catch (_) {}
+    } else {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(_fallbackKey(uid), encoded)) {
+        throw StateError('Could not save summary to device storage.');
+      }
+    }
+    final saved = await read(uid);
+    if (saved == null || summary.entries.any((e) => saved[e.key] != e.value)) {
+      throw StateError('Could not verify saved Timeline summary.');
+    }
+    _changes.add((uid: uid, summary: Map<String, int>.unmodifiable(saved)));
   }
 
   static Future<void> clear(String uid) async {
     // Remove both versions so an older summary cannot reappear.
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.containsKey(key(uid)) && !await prefs.remove(key(uid))) {
-      throw StateError('Could not clear legacy summary.');
-    }
+    // Delete the primary copy before removing a newer fallback. Do not
+    // report successful deletion if an inaccessible primary copy may remain.
     final box = await _box();
     await box.delete(key(uid));
+    for (final storageKey in [key(uid), _fallbackKey(uid)]) {
+      if (prefs.containsKey(storageKey) && !await prefs.remove(storageKey)) {
+        throw StateError('Could not clear saved summary.');
+      }
+    }
+    _changes.add((uid: uid, summary: null));
   }
 }
 

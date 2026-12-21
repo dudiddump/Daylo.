@@ -10,7 +10,9 @@ class GameStats {
       outsideCount,
       personalCount,
       sharedCount;
+  final int? lastActiveDay;
   const GameStats({
+    this.lastActiveDay,
     this.points = 0,
     this.count = 0,
     this.streak = 0,
@@ -48,6 +50,15 @@ class GameStats {
       final day = dayNumber(stamp.toDate());
       return day >= start && day <= today;
     }).length;
+  }
+
+  static int? visibleStreak(Map<String, dynamic> identity, DateTime now) {
+    final streak = identity['streak'];
+    if (streak is! int) return null;
+    final lastDay = identity['lastActiveDay'];
+    if (streak == 0) return 0;
+    if (lastDay is! int) return null;
+    return dayNumber(now) - lastDay > 1 ? 0 : streak;
   }
 
   static int dayNumber(DateTime date) {
@@ -118,6 +129,7 @@ class GameStats {
       points: points,
       count: count,
       streak: current,
+      lastActiveDay: sorted.isEmpty ? null : sorted.last,
       longestStreak: longest,
       dailyCount: daily,
       outsideCount: outside,

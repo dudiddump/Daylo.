@@ -20,6 +20,16 @@ class _LocationPickerState extends State<LocationPicker> {
   int _request = 0;
 
   @override
+  void initState() {
+    super.initState();
+    if (geoapifyKey.isNotEmpty && widget.initialQuery.trim().length >= 3) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _request++;
     _query.dispose();
@@ -29,7 +39,7 @@ class _LocationPickerState extends State<LocationPicker> {
   Future<void> _search() async {
     final query = _query.text.trim();
     if (query.length < 3) {
-      setState(() => _message = 'Enter a place name and city.');
+      setState(() => _message = 'Ketik nama tempat dan kota.');
       return;
     }
     final request = ++_request;
@@ -44,13 +54,13 @@ class _LocationPickerState extends State<LocationPicker> {
       if (!mounted || request != _request) return;
       setState(() {
         _places = results;
-        if (results.isEmpty) _message = 'No results. Try adding a city or address.';
+        if (results.isEmpty) _message = 'Belum ketemu. Coba tambah kota atau alamat.';
       });
     } catch (_) {
       if (!mounted || request != _request) return;
       setState(() => _message = geoapifyKey.isEmpty
-          ? 'Geoapify key is missing. You can still enter a place manually.'
-          : 'Location search failed. Try again.');
+          ? 'Search Maps belum connect. Kamu masih bisa isi lokasi manual.'
+          : 'Search lokasi gagal. Coba lagi.');
     } finally {
       if (mounted && request == _request) setState(() => _loading = false);
     }
@@ -60,7 +70,7 @@ class _LocationPickerState extends State<LocationPicker> {
   Widget build(BuildContext context) {
     final selected = _selected;
     return Scaffold(
-      appBar: AppBar(title: const Text('Choose a place')),
+      appBar: AppBar(title: const Text('Pilih tempat')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -70,7 +80,7 @@ class _LocationPickerState extends State<LocationPicker> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),
               decoration: InputDecoration(
-                hintText: 'Place name, city or address',
+                hintText: 'Nama tempat, kota atau alamat',
                 suffixIcon: IconButton(onPressed: _loading ? null : _search,
                   icon: const Icon(Icons.search)),
               ),
@@ -85,7 +95,7 @@ class _LocationPickerState extends State<LocationPicker> {
                   fit: BoxFit.contain,
                   errorBuilder: (_, _, _) => const Padding(
                     padding: EdgeInsets.all(12),
-                    child: Text('Map preview unavailable. Open Maps to verify this location.'),
+                    child: Text('Preview map belum tersedia. Cek lokasi di Google Maps.'),
                   ),
                 ),
               ),
@@ -99,16 +109,16 @@ class _LocationPickerState extends State<LocationPicker> {
                   } catch (_) {}
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Could not open Maps.')));
+                      const SnackBar(content: Text('Maps gagal dibuka.')));
                   }
                 },
                 icon: const Icon(Icons.map_outlined),
-                label: const Text('Open in Google Maps'),
+                label: const Text('Buka Google Maps'),
               ),
               ElevatedButton.icon(
                 onPressed: () => Navigator.pop(context, selected),
                 icon: const Icon(Icons.check),
-                label: const Text('Use this location'),
+                label: const Text('Pakai lokasi ini'),
               ),
               const SizedBox(height: 12),
             ],

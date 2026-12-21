@@ -178,11 +178,11 @@ class AppTheme {
 
   // AFTER HOURS
   static ThemeData get afterHours => buildTheme(
-    background: AppColors.neonBlack,
-    surface: AppColors.neonNavy,
+    background: AppColors.neonNavy,
+    surface: const Color(0xFF1B2335),
     primary: AppColors.neonBlue,
-    secondary: AppColors.neonViolet,
-    secondaryContainer: const Color(0xFF25203D),
+    secondary: AppColors.neonRed,
+    secondaryContainer: const Color(0xFF411D2A),
     textColor: AppColors.neonWhite,
     onPrimary: AppColors.neonBlack,
     brightness: Brightness.dark,

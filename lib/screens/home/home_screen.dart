@@ -91,7 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _syncIdentity(Map<String, dynamic> profile, GameStats stats) {
-    final key = '${profile['username']}|${profile['fullName']}|${stats.level}|${stats.count}';
+    final key = '${profile['username']}|${profile['fullName']}|${stats.level}|${stats.count}|${stats.points}|${stats.streak}|${stats.lastActiveDay}';
     if (_identityKey == key) return;
     _identityKey = key;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -134,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Your offline plan', style: Theme.of(ctx).textTheme.titleLarge),
+            Text('Offline plan kamu', style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 16),
             OfflinePlanPicker(plan: draft, onChanged: (plan) => update(() => draft = plan)),
             const SizedBox(height: 16),
@@ -150,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save plan. Try again.')),
+          const SnackBar(content: Text('Plan gagal disimpan. Coba lagi.')),
         );
       }
     }

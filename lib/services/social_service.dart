@@ -92,6 +92,9 @@ class SocialService {
       'name': name,
       'level': stats.level,
       'canonCount': stats.count,
+      'points': stats.points,
+      'streak': stats.streak,
+      'lastActiveDay': stats.lastActiveDay ?? 0,
     };
     final ref = identities.doc(uid);
     await _db.runTransaction((tx) async {

@@ -88,40 +88,6 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
     return false;
   }
 
-  Future<void> chooseDate() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _date ?? now,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 2),
-    );
-    if (date == null || !mounted) {
-      return;
-    }
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(
-        _date ?? now.add(const Duration(minutes: 10)),
-      ),
-    );
-    if (time == null || !mounted) {
-      return;
-    }
-    setState(() {
-      _date = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-      _end = _date!.add(const Duration(hours: 1));
-    });
-  }
-
-  Future<void> chooseEnd() async {
-    final start = _date;
-    if (start == null) return;
-    final end = await pickSharedEnd(context, start, _end ?? start.add(const Duration(hours: 1)));
-    if (!mounted || end == null) return;
-    setState(() => _end = end);
-  }
-
   Widget name(String id) =>
       StreamBuilder<Map<String, dynamic>?>(
         stream: _profiles.putIfAbsent(id, () => _social.watchPerson(id)),
@@ -131,7 +97,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
             id == _group.uid
                 ? 'You'
                 : p == null
-                ? (s.connectionState == ConnectionState.waiting ? 'Loading profile…'
+                ? (s.connectionState == ConnectionState.waiting ? 'Lagi load profil…'
                     : s.hasError ? 'Profile unavailable (connection or Rules)' : 'Profile unavailable · ask them to sync The Cast')
                 : '${p['name']} · @${p['username']}',
           );
@@ -159,11 +125,11 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: const Text('Batal'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Confirm'),
+              child: const Text('Konfirmasi'),
             ),
           ],
         ),
@@ -188,32 +154,46 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'New group plan',
+              'Bikin group plan',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const Text('Choose 2–3 friends. After the plan, confirm who attended.'),
+            const Text('Pilih 2–3 teman. Nanti confirm siapa yang datang.'),
             if (friends.length < 2)
-              const Text('You need at least two accepted friends.'),
-            for (final id in friends)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: name(id),
-                value: chosen.contains(id),
-                onChanged: _busy || (!chosen.contains(id) && chosen.length >= 3)
-                    ? null
-                    : (value) => setState(() {
-                        if (value == true) {
-                          _selected.add(id);
-                        } else {
-                          _selected.remove(id);
-                        }
-                      }),
+              const Text('Butuh minimal dua teman yang udah connect.'),
+            if (friends.isNotEmpty)
+              SizedBox(
+                height: friends.length > 3 ? 144 : friends.length * 48.0,
+                child: ListView.builder(
+                  primary: false,
+                  itemCount: friends.length,
+                  itemBuilder: (context, index) {
+                    final id = friends.elementAt(index);
+                    return CheckboxListTile(
+                      dense: true,
+                      visualDensity: VisualDensity.compact,
+                      contentPadding: EdgeInsets.zero,
+                      title: name(id),
+                      value: chosen.contains(id),
+                      onChanged: _busy || (!chosen.contains(id) && chosen.length >= 3)
+                          ? null
+                          : (value) => setState(() {
+                              if (value == true) {
+                                _selected.add(id);
+                              } else {
+                                _selected.remove(id);
+                              }
+                            }),
+                    );
+                  },
+                ),
               ),
+            Text('${chosen.length}/3 teman dipilih', style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 10),
             TextFormField(
               controller: _title,
               maxLength: 80,
-              decoration: const InputDecoration(labelText: 'Activity *'),
-              validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+              decoration: const InputDecoration(labelText: 'Aktivitas *'),
+              validator: (v) => (v ?? '').trim().isEmpty ? 'Wajib diisi' : null,
             ),
             SharedPlanPlaceField(controller: _place, selected: _selectedPlace, enabled: !_busy,
               onSelected: (place) => setState(() => _selectedPlace = place)),
@@ -221,18 +201,15 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
               controller: _description,
               maxLength: 300,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Plan details'),
+              decoration: const InputDecoration(labelText: 'Detail plan'),
             ),
-            TextButton.icon(
-              onPressed: _busy ? null : chooseDate,
-              icon: const Icon(Icons.calendar_today_outlined),
-              label: Text(
-                _date == null ? 'Choose date and time *' : sharedScheduleLabel(context, _date!, _end),
-              ),
-            ),
-            if (_date != null)
-              TextButton.icon(onPressed: _busy ? null : chooseEnd, icon: const Icon(Icons.schedule),
-                label: Text('End: ${TimeOfDay.fromDateTime(_end!).format(context)}')),
+            const SizedBox(height: 8),
+            SharedScheduleFields(start: _date, end: _end, enabled: !_busy,
+              onChanged: (start, end) => setState(() {
+                _date = start;
+                _end = end;
+              })),
+            const SizedBox(height: 12),
             ElevatedButton(
               onPressed: _busy || chosen.length < 2
                   ? null
@@ -241,7 +218,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                         return;
                       }
                       if (_date == null || _end == null || !_date!.isAfter(DateTime.now()) || !_end!.isAfter(_date!)) {
-                        message('Choose a future date and time.');
+                        message('Pilih jadwal yang belum lewat.');
                         return;
                       }
                       final saved = await run(() => _group.create(
@@ -252,7 +229,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                           date: _date!,
                           end: _end!,
                           place: _selectedPlace,
-                        ), 'Group invitations sent!');
+                        ), 'Group invite terkirim!');
                         if (saved && mounted) {
                           setState(() {
                             _selected.clear();
@@ -265,7 +242,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                           });
                         }
                     },
-              child: const Text('Send invitations'),
+              child: const Text('Kirim invite'),
             ),
           ],
         ),
@@ -280,11 +257,11 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
     return showDialog<List<String>>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (context, update) => AlertDialog(
-        title: const Text('Who actually came?'),
+        title: const Text('Siapa aja yang datang?'),
         content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Select the people who attended. Each selected friend must confirm before making it Canon.'),
+            const Text('Pilih yang beneran datang. Mereka perlu confirm sebelum Make it Canon.'),
             for (final id in accepted)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -297,7 +274,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
           ],
         )),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           TextButton(onPressed: selected.length < 2 ? null :
             () => Navigator.pop(ctx, accepted.where(selected.contains).toList()),
             child: const Text('Set complete')),
@@ -375,7 +352,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                       () => _group.accept(doc.id),
                       'Invitation accepted.',
                     ),
-              child: const Text('Accept invitation'),
+              child: const Text('Accept invite'),
             ),
           if (open && !allDone && accepted.contains(_group.uid) &&
               (proposed ? included && !done.contains(_group.uid) : accepted.length >= 2))
@@ -395,12 +372,12 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                   await run(() => _group.confirm(doc.id), 'Attendance confirmed.');
                 }
               },
-              child: Text(proposed ? 'Confirm attendance' : 'Set complete'),
+              child: Text(proposed ? 'Confirm hadir' : 'Set complete'),
             ),
           if (open && proposed && !included)
-            const Text('You are not listed as an attendee for this plan.'),
+            const Text('Kamu ga tercatat hadir di plan ini.'),
           if (open && proposed && included && done.contains(_group.uid) && !allDone)
-            const Text('You confirmed. Waiting for the other attendees.'),
+            const Text('Udah confirm. Tinggal tunggu teman yang hadir.'),
           if (open && !allDone && (!proposed || included))
             TextButton(
               onPressed: _busy
@@ -430,7 +407,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
               ),
               builder: (context, s) {
                 if (s.hasError) {
-                  return const Text('Unable to load quest status.');
+                  return const Text('Gagal load status quest.');
                 }
                 if (!s.hasData) {
                   return const LinearProgressIndicator();
@@ -464,7 +441,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.viewPlanId == null ? 'Group SharedLore' : 'Group plan details')),
+    appBar: AppBar(title: Text(widget.viewPlanId == null ? 'Group SharedLore' : 'Detail group plan')),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -483,7 +460,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                 stream: _links,
                 builder: (context, s) {
                   if (s.hasError) {
-                    return const Text('Unable to load your cast.');
+                    return const Text('Cast gagal di-load.');
                   }
                   if (!s.hasData) {
                     return const LinearProgressIndicator();
@@ -515,7 +492,7 @@ class _GroupLoreScreenState extends State<GroupLoreScreen> {
                           .compareTo(a.data()['scheduledAt'] as Timestamp),
                     );
                   if (docs.isEmpty) {
-                    return Text(widget.viewPlanId == null ? 'No group plans yet.' : 'Plan unavailable.');
+                    return Text(widget.viewPlanId == null ? 'Belum ada group plan.' : 'Plan ga tersedia.');
                   }
                   return Column(children: docs.map(plan).toList());
                 },

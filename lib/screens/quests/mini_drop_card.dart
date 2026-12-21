@@ -90,7 +90,7 @@ class _MiniDropCardState extends State<MiniDropCard> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('MiniDrop accepted! Find it in My Quest Gueh.'),
+          content: Text('MiniDrop accepted! Cek My Quest Gueh.'),
         ),
       );
     } catch (e) {

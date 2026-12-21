@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:daylo/services/shared_lore_state.dart';
 import 'package:daylo/screens/shared/shared_plan_fields.dart';
 
@@ -55,5 +56,14 @@ void main() {
     p.remove('endsAt');
     p['done'] = ['a', 'b', 'c', 'd'];
     expect(groupLoreComplete(p), isTrue);
+  });
+  testWidgets('schedule shows date, start and end before choosing anything', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SharedScheduleFields(start: null, end: null, onChanged: (_, _) {}),
+    )));
+    expect(find.text('Pilih tanggal'), findsOneWidget);
+    expect(find.text('Mulai'), findsOneWidget);
+    expect(find.text('Selesai'), findsOneWidget);
+    expect(find.text('Pilih jam'), findsNWidgets(2));
   });
 }

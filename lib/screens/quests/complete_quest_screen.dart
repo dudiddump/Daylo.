@@ -330,15 +330,15 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
 
                     const SizedBox(height: 18),
 
-                    Text('Capture the moment', style: typography.titleMedium),
+                    Text('Capture moment kamu', style: typography.titleMedium),
 
                     const SizedBox(height: 8),
 
-                    Text('Add at least one photo', style: typography.bodySmall),
+                    Text('Minimal satu foto', style: typography.bodySmall),
 
                     const SizedBox(height: 4),
 
-                    Text('Maximum 2 MB', style: typography.bodySmall),
+                    Text('Maks. 2 MB', style: typography.bodySmall),
                   ],
                 ),
               )
@@ -352,7 +352,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
 
                     errorBuilder: (_, error, stack) {
                       return const Center(
-                        child: Text('Unable to display photo.'),
+                        child: Text('Foto gagal ditampilkan.'),
                       );
                     },
                   ),
@@ -368,7 +368,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                       ),
 
                       child: IconButton(
-                        tooltip: 'Remove photo',
+                        tooltip: 'Hapus foto',
 
                         onPressed: _isSaving || _isPicking ? null : removePhoto,
 
@@ -409,7 +409,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
 
             icon: const Icon(Icons.photo_library_outlined, size: 20),
 
-            label: const Text('Gallery'),
+            label: const Text('Galeri'),
           ),
         ),
       ],
@@ -555,8 +555,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                     const SizedBox(height: 10),
 
                     Text(
-                      'Some moments deserve '
-                      'to be remembered.',
+                      'Save momen ini jadi Canon Event.',
 
                       style: typography.bodyMedium,
                     ),
@@ -569,7 +568,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                     const SizedBox(height: 28),
 
                     // PHOTO
-                    buildLabel('Capture the moment *'),
+                    buildLabel('Upload foto *'),
 
                     buildPhotoPreview(),
 
@@ -586,7 +585,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                     const SizedBox(height: 28),
 
                     // LOCATION
-                    buildLabel('Where did you go? (optional)'),
+                    buildLabel('Ke mana tadi? (opsional)'),
 
                     TextField(
                       controller: _locationController,
@@ -599,7 +598,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                       textCapitalization: TextCapitalization.words,
 
                       decoration: const InputDecoration(
-                        hintText: 'Add a location',
+                        hintText: 'Tambah lokasi',
 
                         prefixIcon: Icon(Icons.location_on_outlined),
 
@@ -620,14 +619,14 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                         });
                       },
                       icon: const Icon(Icons.map_outlined),
-                      label: Text(_selectedPlace == null ? 'Choose place on map' : '✓ Map location selected'),
+                      label: Text(_selectedPlace == null ? 'Cari tempat di Maps' : '✓ Lokasi terpilih'),
                     ),
                     if (_selectedPlace != null)
                       Text(_selectedPlace!.address, style: typography.bodySmall),
                     const SizedBox(height: 24),
 
                     // STORY
-                    buildLabel('Tell your story (optional)'),
+                    buildLabel('Ceritain momennya (opsional)'),
 
                     TextField(
                       controller: _storyController,
@@ -641,8 +640,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
 
                       decoration: const InputDecoration(
                         hintText:
-                            'How did it go? '
-                            'Any memorable moments?',
+                            'Gimana tadi? Ada momen yang pengin kamu inget?',
 
                         alignLabelWithHint: true,
                       ),
@@ -651,7 +649,7 @@ class _CompleteQuestScreenState extends State<CompleteQuestScreen> {
                     const SizedBox(height: 24),
 
                     // MOOD
-                    buildLabel('How was the vibe? (optional)'),
+                    buildLabel('Gimana vibes-nya? (opsional)'),
 
                     buildMoodSelection(),
 

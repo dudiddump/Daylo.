@@ -75,7 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('See you outside?'),
-        content: const Text('Are you sure you want to log out?'),
+        content: const Text('Yakin mau log out?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -250,7 +250,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 30),
           Text('My Vibes', style: typography.headlineSmall),
           const SizedBox(height: 14),
-          if (vibes.isEmpty) const Text('No vibes selected yet.'),
+          if (vibes.isEmpty) const Text('Belum pilih vibes.'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -262,7 +262,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text('Pick Your Era', style: typography.headlineSmall),
           const SizedBox(height: 8),
           Text(
-            'Switch up your aesthetic anytime.',
+            'Ganti aesthetic kapan aja.',
             style: typography.bodyMedium,
           ),
           const SizedBox(height: 18),
@@ -277,9 +277,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Color(0xFF9C244B),
           ]),
           themeCard(DayloTheme.afterHours, 'After Hours', const [
-            Color(0xFF08090D),
+            Color(0xFF101626),
             Color(0xFF00BFFF),
-            Color(0xFFA78BFA),
+            Color(0xFFFF5366),
           ]),
           const SizedBox(height: 24),
           OutlinedButton.icon(
@@ -301,7 +301,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            'Daylo. • Your offline era',
+            'Daylo. • Build 2026.12.21-r1',
             textAlign: TextAlign.center,
             style: GoogleFonts.spaceMono(
               fontSize: 10,

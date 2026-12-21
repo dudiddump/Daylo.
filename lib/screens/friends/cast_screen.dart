@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/theme_provider.dart';
 import '../../services/social_service.dart';
+import '../../services/gamification_service.dart';
 
 typedef SocialDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
 
@@ -124,13 +125,13 @@ class _CastScreenState extends State<CastScreen> {
     });
   }
 
-  Widget panel(Widget child) {
+  Widget panel(Widget child, {double padding = 16}) {
     final colors = Theme.of(context).colorScheme;
     final cherry =
         context.watch<ThemeProvider>().currentTheme == DayloTheme.cherryCrush;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(padding),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(20),
@@ -173,9 +174,9 @@ class _CastScreenState extends State<CastScreen> {
           builder: (context, snapshot) {
             final data = snapshot.data;
             if (data == null) {
-              return Center(child: Text(snapshot.hasError ? 'Unable to load profile. Check Firebase Rules.'
-                : snapshot.connectionState == ConnectionState.waiting ? 'Loading profile…'
-                : 'Profile unavailable. Ask this friend to refresh their Cast identity.'));
+              return Center(child: Text(snapshot.hasError ? 'Profil gagal di-load. Cek koneksi atau Rules.'
+                : snapshot.connectionState == ConnectionState.waiting ? 'Lagi load profil…'
+                : 'Profil belum ke-sync. Minta temanmu buka DAYLO.'));
             }
             final name = (data['name'] ?? data['username'] ?? 'Cast member').toString();
             return ListView(padding: const EdgeInsets.all(20), children: [
@@ -185,26 +186,45 @@ class _CastScreenState extends State<CastScreen> {
               Text('@${data['username'] ?? ''}', textAlign: TextAlign.center),
               const SizedBox(height: 24),
               Row(children: [
-                Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
-                  const Icon(Icons.auto_awesome),
-                  Text(data['level']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
-                  const Text('Level'),
-                ])))),
-                const SizedBox(width: 10),
-                Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
-                  const Icon(Icons.emoji_events_outlined),
-                  Text(data['canonCount']?.toString() ?? '–', style: Theme.of(context).textTheme.headlineMedium),
-                  const Text('Canon Events'),
-                ])))),
+                _friendStat(context, Icons.auto_awesome, 'Level', data['level']),
+                const SizedBox(width: 8),
+                _friendStat(context, Icons.emoji_events_outlined, 'Canon Events', data['canonCount']),
               ]),
-              if (data['level'] == null || data['canonCount'] == null)
-                const Text('Progress is not synced yet. Ask this friend to refresh their Cast identity.', textAlign: TextAlign.center),
               const SizedBox(height: 8),
-              Text(data['discoverable'] == true ? 'Discoverable profile' : 'Hidden from search',
+              Row(children: [
+                _friendStat(context, Icons.stars_outlined, 'LorePoints', data['points']),
+                const SizedBox(width: 8),
+                _friendStat(context, Icons.local_fire_department_outlined, 'Day Streak',
+                  GameStats.visibleStreak(data, DateTime.now())),
+              ]),
+              if (data['level'] == null || data['canonCount'] == null ||
+                  data['points'] == null || data['streak'] == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Stats belum ke-sync. Minta temanmu buka DAYLO versi terbaru atau tap Sync my Cast identity.',
+                    textAlign: TextAlign.center),
+                ),
+              const SizedBox(height: 8),
+              Text(data['discoverable'] == true ? 'Profil discoverable' : 'Hidden dari search',
                 textAlign: TextAlign.center),
             ]);
           },
         )),
+      ),
+    ));
+  }
+
+  Widget _friendStat(BuildContext context, IconData icon, String label, Object? value) {
+    final theme = Theme.of(context);
+    return Expanded(child: Card(
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        child: Column(children: [
+          Icon(icon, color: icon == Icons.local_fire_department_outlined && theme.brightness == Brightness.dark
+              ? theme.colorScheme.secondary : theme.colorScheme.primary, size: 22),
+          const SizedBox(height: 6),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value?.toString() ?? '–', style: theme.textTheme.headlineMedium)),
+          Text(label, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+        ]),
       ),
     ));
   }
@@ -214,9 +234,10 @@ class _CastScreenState extends State<CastScreen> {
     builder: (context, snap) {
       final data = snap.data;
       final name = (data?['name'] ?? data?['username'] ??
-        (snap.connectionState == ConnectionState.waiting ? 'Loading profile…' : 'Profile unavailable')).toString();
+        (snap.connectionState == ConnectionState.waiting ? 'Lagi load profil…' : 'Profil belum tersedia')).toString();
       return ListTile(
         dense: true,
+        visualDensity: VisualDensity.compact,
         contentPadding: EdgeInsets.zero,
         leading: InkWell(
           customBorder: const CircleBorder(),
@@ -227,7 +248,7 @@ class _CastScreenState extends State<CastScreen> {
         subtitle: data?['username'] != null ? Text('@${data!['username']}') :
           (snap.hasError ? const Text('Check connection or Rules') : null),
         trailing: create ? IconButton(
-          tooltip: 'Create SharedLore',
+          tooltip: 'Bikin SharedLore',
           onPressed: _busy ? null : () => createPlan(id),
           icon: const Icon(Icons.add_circle_outline),
         ) : const Icon(Icons.chevron_right, size: 18),
@@ -245,11 +266,11 @@ class _CastScreenState extends State<CastScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: const Text('Batal'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Confirm'),
+              child: const Text('Konfirmasi'),
             ),
           ],
         ),
@@ -326,7 +347,7 @@ class _CastScreenState extends State<CastScreen> {
                 onPressed: _busy ? null : () => remove(doc),
                 child: Text(
                   accepted
-                      ? 'Remove'
+                      ? 'Hapus'
                       : incoming
                       ? 'Reject'
                       : 'Cancel request',
@@ -358,13 +379,13 @@ class _CastScreenState extends State<CastScreen> {
             children: [
               Text(
                 visible
-                    ? 'Your profile is discoverable'
-                    : 'Your profile is private',
+                    ? 'Profil kamu discoverable'
+                    : 'Profil kamu private',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               const Text(
-                'Discoverable lets people find you by username and see your thumbnail. People who already know your profile ID can still see your name, username and progress. Your memories stay private.',
+                'Saat discoverable, orang bisa cari username dan lihat foto profil kamu. Orang yang sudah tahu ID profil tetap bisa lihat nama dan stats kamu. Memories tetap private.',
               ),
               const SizedBox(height: 8),
               ElevatedButton(
@@ -378,25 +399,25 @@ class _CastScreenState extends State<CastScreen> {
                             } else {
                               await _service.publishProfile();
                             }
-                          }, 'Public profile saved.'),
+                          }, 'Profil tersimpan.'),
                 child: Text(
-                  visible ? 'Refresh public profile' : 'Make me discoverable',
+                  visible ? 'Refresh profil' : 'Bikin discoverable',
                 ),
               ),
-              TextButton(onPressed: _busy ? null : () => act(_service.syncOwnIdentity, 'Cast identity and progress synced.'),
+              TextButton(onPressed: _busy ? null : () => act(_service.syncOwnIdentity, 'Profil dan stats udah ke-sync.'),
                 child: const Text('Sync my Cast identity')),
               if (visible)
                 TextButton(
                   onPressed: _busy
                       ? null
-                      : () => act(_service.hideProfile, 'Profile hidden.'),
-                  child: const Text('Hide from search'),
+                      : () => act(_service.hideProfile, 'Profil disembunyikan.'),
+                  child: const Text('Hide dari search'),
                 ),
             ],
           ),
         ),
         Text(
-          'Find your people',
+          'Cari teman',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 10),
@@ -408,7 +429,7 @@ class _CastScreenState extends State<CastScreen> {
                 enabled: !_busy,
                 onSubmitted: (_) => search(),
                 decoration: const InputDecoration(
-                  hintText: 'Search @username',
+                  hintText: 'Cari @username',
                   prefixIcon: Icon(Icons.search),
                 ),
               ),
@@ -424,7 +445,7 @@ class _CastScreenState extends State<CastScreen> {
         if (_searched && _results.isEmpty)
           const Padding(
             padding: EdgeInsets.only(bottom: 16),
-            child: Text('No profiles found.'),
+            child: Text('Profil ga ketemu.'),
           ),
         for (final result in _results)
           panel(
@@ -464,7 +485,7 @@ class _CastScreenState extends State<CastScreen> {
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 10),
-        if (pending.isEmpty) const Text('No pending requests.'),
+        if (pending.isEmpty) const Text('Ga ada request baru.'),
         ...pending.map(relationship),
         const SizedBox(height: 20),
         Text(
@@ -472,7 +493,7 @@ class _CastScreenState extends State<CastScreen> {
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 10),
-        if (friends.isEmpty) const Text('Your cast is waiting to happen.'),
+        if (friends.isEmpty) const Text('Belum ada teman di Cast kamu.'),
         ...friends.map(relationship),
       ],
     );
@@ -527,7 +548,7 @@ class _CastScreenState extends State<CastScreen> {
                       () => _service.acceptPlan(doc.id),
                       'Invitation accepted.',
                     ),
-              child: const Text('Accept invitation'),
+              child: const Text('Accept invite'),
             ),
           if (accepted && !myDone)
             ElevatedButton(
@@ -560,7 +581,7 @@ class _CastScreenState extends State<CastScreen> {
                         await act(() => _service.cancelPlan(doc.id));
                       }
                     },
-              child: Text(pending && !sender ? 'Decline' : 'Cancel plan'),
+              child: Text(pending && !sender ? 'Tolak' : 'Batalin plan'),
             ),
           if (accepted && bothDone)
             StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -570,7 +591,7 @@ class _CastScreenState extends State<CastScreen> {
               ),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Text('Unable to load quest status.');
+                  return const Text('Gagal load status quest.');
                 }
                 if (!snapshot.hasData) {
                   return const LinearProgressIndicator();
@@ -613,12 +634,12 @@ class _CastScreenState extends State<CastScreen> {
           Expanded(child: Text('My Cast', style: Theme.of(context).textTheme.titleLarge)),
           if (friends.length > 3)
             TextButton(onPressed: () => setState(() => _showAllDuoFriends = !_showAllDuoFriends),
-              child: Text(_showAllDuoFriends ? 'Show less' : 'See all')),
+              child: Text(_showAllDuoFriends ? 'Ringkas' : 'Lihat semua')),
         ]),
-        if (friends.isEmpty) const Text('Add a friend in The Cast first.'),
+        if (friends.isEmpty) const Text('Add teman di The Cast dulu.'),
         if (friends.isNotEmpty)
           panel(ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 210),
+            constraints: const BoxConstraints(maxHeight: 176),
             child: ListView.separated(
               primary: false,
               shrinkWrap: true,
@@ -626,9 +647,9 @@ class _CastScreenState extends State<CastScreen> {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) => person(other(friends[index].data()), create: true),
             ),
-          )),
+          ), padding: 8),
         const SizedBox(height: 12),
-        Text('Your plans', style: Theme.of(context).textTheme.headlineSmall),
+        Text('Plan kamu', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _plans,
@@ -648,7 +669,7 @@ class _CastScreenState extends State<CastScreen> {
                 return x is Timestamp && y is Timestamp ? y.compareTo(x) : 0;
               });
             if (docs.isEmpty) {
-              return const Text('No plans yet.');
+              return const Text('Belum ada plan.');
             }
             return Column(children: docs.map(sharedCard).toList());
           },
@@ -661,16 +682,16 @@ class _CastScreenState extends State<CastScreen> {
   Widget build(BuildContext context) {
     if (widget.viewPlanId != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('SharedLore details')),
+        appBar: AppBar(title: const Text('Detail SharedLore')),
         body: SafeArea(child: Center(child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _plans,
             builder: (context, snapshot) {
-              if (snapshot.hasError) return const Center(child: Text('Could not load plan.'));
+              if (snapshot.hasError) return const Center(child: Text('Plan gagal di-load.'));
               if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
               final matches = snapshot.data!.docs.where((doc) => doc.id == widget.viewPlanId);
-              if (matches.isEmpty) return const Center(child: Text('Plan unavailable.'));
+              if (matches.isEmpty) return const Center(child: Text('Plan ga tersedia.'));
               return ListView(padding: const EdgeInsets.all(20), children: [
                 if (_busy) const LinearProgressIndicator(),
                 sharedCard(matches.first),
@@ -778,50 +799,9 @@ class _PlanDialogState extends State<_PlanDialog> {
     super.dispose();
   }
 
-  Future<void> pickDate() async {
-    final now = DateTime.now();
-    final chosen = await showDatePicker(
-      context: context,
-      initialDate: _date ?? now,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 2),
-    );
-    if (chosen == null || !mounted) {
-      return;
-    }
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(
-        _date ?? now.add(const Duration(minutes: 5)),
-      ),
-    );
-    if (time == null || !mounted) {
-      return;
-    }
-    setState(() {
-      _date = DateTime(
-        chosen.year,
-        chosen.month,
-        chosen.day,
-        time.hour,
-        time.minute,
-      );
-      _end = _date!.add(const Duration(hours: 1));
-      _error = null;
-    });
-  }
-
-  Future<void> pickEnd() async {
-    final start = _date;
-    if (start == null) return;
-    final end = await pickSharedEnd(context, start, _end ?? start.add(const Duration(hours: 1)));
-    if (!mounted || end == null) return;
-    setState(() => _end = end);
-  }
-
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('New SharedLore'),
+    title: const Text('Bikin SharedLore'),
     content: SingleChildScrollView(
       child: Form(
         key: _form,
@@ -831,9 +811,9 @@ class _PlanDialogState extends State<_PlanDialog> {
             TextFormField(
               controller: _title,
               maxLength: 80,
-              decoration: const InputDecoration(labelText: 'Activity *'),
+              decoration: const InputDecoration(labelText: 'Aktivitas *'),
               validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Required' : null,
+                  v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
             ),
             const SizedBox(height: 8),
             SharedPlanPlaceField(controller: _location, selected: _selectedPlace,
@@ -844,21 +824,16 @@ class _PlanDialogState extends State<_PlanDialog> {
               maxLength: 300,
               maxLines: 2,
               decoration: const InputDecoration(
-                labelText: 'Plan details (optional)',
+                labelText: 'Detail plan (opsional)',
               ),
             ),
-            TextButton.icon(
-              onPressed: pickDate,
-              icon: const Icon(Icons.calendar_today_outlined),
-              label: Text(
-                _date == null
-                    ? 'Choose date and time *'
-                    : sharedScheduleLabel(context, _date!, _end),
-              ),
-            ),
-            if (_date != null)
-              TextButton.icon(onPressed: pickEnd, icon: const Icon(Icons.schedule),
-                label: Text('End: ${TimeOfDay.fromDateTime(_end!).format(context)}')),
+            const SizedBox(height: 8),
+            SharedScheduleFields(start: _date, end: _end,
+              onChanged: (start, end) => setState(() {
+                _date = start;
+                _end = end;
+                _error = null;
+              })),
             if (_error != null)
               Text(
                 _error!,
@@ -871,7 +846,7 @@ class _PlanDialogState extends State<_PlanDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: const Text('Batal'),
       ),
       TextButton(
         onPressed: () {
@@ -879,7 +854,7 @@ class _PlanDialogState extends State<_PlanDialog> {
             return;
           }
           if (_date == null || _end == null || !_date!.isAfter(DateTime.now()) || !_end!.isAfter(_date!)) {
-            setState(() => _error = 'Choose a future date and time.');
+            setState(() => _error = 'Pilih jadwal yang belum lewat.');
             return;
           }
           Navigator.pop(
@@ -894,7 +869,7 @@ class _PlanDialogState extends State<_PlanDialog> {
             ),
           );
         },
-        child: const Text('Send invitation'),
+        child: const Text('Kirim invite'),
       ),
     ],
   );

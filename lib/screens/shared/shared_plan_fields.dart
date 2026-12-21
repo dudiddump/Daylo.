@@ -31,6 +31,92 @@ Future<DateTime?> pickSharedEnd(BuildContext context, DateTime start, DateTime e
   return result;
 }
 
+/// Explicit date, start and end controls for both Duo and Group plans.
+class SharedScheduleFields extends StatelessWidget {
+  const SharedScheduleFields({super.key, required this.start, required this.end,
+    required this.onChanged, this.enabled = true});
+
+  final DateTime? start, end;
+  final void Function(DateTime start, DateTime end) onChanged;
+  final bool enabled;
+
+  DateTime _defaultStart() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, now.hour + 1);
+  }
+
+  Duration get _duration {
+    final s = start;
+    final e = end;
+    return s != null && e != null && e.isAfter(s)
+        ? e.difference(s) : const Duration(hours: 1);
+  }
+
+  Future<void> _date(BuildContext context) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final current = start ?? _defaultStart();
+    final initial = current.isBefore(today) ? today : current;
+    final selected = await showDatePicker(
+      context: context, initialDate: initial,
+      firstDate: today, lastDate: DateTime(now.year + 2, now.month, now.day),
+    );
+    if (selected == null || !context.mounted) return;
+    final next = DateTime(selected.year, selected.month, selected.day, current.hour, current.minute);
+    onChanged(next, next.add(_duration));
+  }
+
+  Future<void> _start(BuildContext context) async {
+    final current = start ?? _defaultStart();
+    final time = await showTimePicker(context: context,
+      initialTime: TimeOfDay.fromDateTime(current));
+    if (time == null || !context.mounted) return;
+    final next = DateTime(current.year, current.month, current.day, time.hour, time.minute);
+    onChanged(next, next.add(_duration));
+  }
+
+  Future<void> _end(BuildContext context) async {
+    final current = start ?? _defaultStart();
+    final next = await pickSharedEnd(context, current, end ?? current.add(_duration));
+    if (next == null || !context.mounted) return;
+    onChanged(current, next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String clock(DateTime? value) => value == null ? 'Pilih jam' : TimeOfDay.fromDateTime(value).format(context);
+    final s = start;
+    final e = end;
+    final overnight = s != null && e != null &&
+        (s.year != e.year || s.month != e.month || s.day != e.day);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OutlinedButton.icon(
+        onPressed: enabled ? () => _date(context) : null,
+        icon: const Icon(Icons.calendar_today_outlined, size: 18),
+        label: Text(s == null ? 'Pilih tanggal' : MaterialLocalizations.of(context).formatCompactDate(s)),
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: OutlinedButton(
+          onPressed: enabled ? () => _start(context) : null,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Mulai'), Text(clock(s)),
+          ]),
+        )),
+        const SizedBox(width: 8),
+        Expanded(child: OutlinedButton(
+          onPressed: enabled ? () => _end(context) : null,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Selesai'), Text(clock(e)),
+          ]),
+        )),
+      ]),
+      if (overnight)
+        Text('Selesai keesokan harinya', style: Theme.of(context).textTheme.bodySmall),
+    ]);
+  }
+}
+
 class SharedPlanPlaceField extends StatelessWidget {
   const SharedPlanPlaceField({super.key, required this.controller,
     required this.selected, required this.onSelected, this.enabled = true});

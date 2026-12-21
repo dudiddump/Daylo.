@@ -52,7 +52,7 @@ class _ExploreFriendPickerState extends State<ExploreFriendPicker> {
             stream: _friends,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Text('Unable to load friends.');
+                return const Text('Teman gagal di-load.');
               }
               if (!snapshot.hasData) {
                 return const LinearProgressIndicator();
@@ -61,7 +61,7 @@ class _ExploreFriendPickerState extends State<ExploreFriendPicker> {
                   .where((d) => d.data()['status'] == 'accepted')
                   .toList();
               if (accepted.isEmpty) {
-                return const Text('Your cast is still empty.');
+                return const Text('Cast kamu masih kosong.');
               }
               return Column(
                 children: [for (final doc in accepted) _friend(doc.data())],
@@ -72,7 +72,7 @@ class _ExploreFriendPickerState extends State<ExploreFriendPicker> {
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const CastScreen())),
             icon: const Icon(Icons.person_add_outlined),
-            label: const Text('Find friends in The Cast'),
+            label: const Text('Cari teman di The Cast'),
           ),
           const Text(
             'Friends are saved to your private quest. This does not send invitations.',
