@@ -6,6 +6,7 @@ import '../../core/constants/quest_guides.dart';
 import '../../models/activity.dart';
 import '../../services/geoapify_places_service.dart';
 import '../../services/offline_plan.dart';
+import '../../services/gamification_service.dart';
 import '../shared/daylo_maps_area.dart';
 import '../shared/live_places_panel.dart';
 import 'activity_detail_screen.dart';
@@ -173,6 +174,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final kind = dayloPlaceCategories[a.id];
     return switch (kind) {
       'leisure.park' => '🌳 Parks & gardens',
+      'beach' => '🏖️ Pantai',
+      'natural.mountain,leisure.park.nature_reserve' => '🥾 Hiking & nature',
+      'camping.camp_site' => '⛺ Camping grounds',
+      'leisure.park.garden' => '🌿 Gardens',
       'education.library' => '📚 Libraries',
       'sport.sports_hall,sport.sports_centre' => '🏸 Sports venues',
       _ => a.displayTitle,
@@ -341,7 +346,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     color: theme.colorScheme.primary,
                   ),
                 ),
-                Text(a.duration, style: theme.textTheme.bodySmall),
+                Text('${a.duration} · +${GameStats.pointsForSource('outside')} LP', style: theme.textTheme.bodySmall),
                 if (over)
                   Text(
                     'Beberapa opsi di atas budget kamu.',
@@ -405,7 +410,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   onPressed: _openFilters,
                   icon: const Icon(Icons.location_on_outlined, size: 20),
-                  label: Text(_filters.area, overflow: TextOverflow.ellipsis),
+                  label: Text(dayloAreaLabel(_filters.area), overflow: TextOverflow.ellipsis),
                 ),
               ),
               OutlinedButton.icon(
@@ -685,15 +690,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   children: [
-                    _dropdown(
-                      'Area',
-                      _area,
-                      {for (final a in dayloJakartaAreas) a: a},
-                      (v) {
-                        if (v != null) {
-                          setState(() => _area = v);
-                        }
-                      },
+                    DayloAreaField(
+                      area: _area,
+                      onChanged: (value) => setState(() => _area = value),
                     ),
                     const SizedBox(height: 16),
                     _dropdown(

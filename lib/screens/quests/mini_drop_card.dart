@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/theme_provider.dart';
+import '../../services/gamification_service.dart';
 
 class MiniDropCard extends StatefulWidget {
   final String dateId;
@@ -147,7 +148,7 @@ class _MiniDropCardState extends State<MiniDropCard> {
                 Expanded(
                   child: Text('MiniDrop.', style: theme.textTheme.titleLarge),
                 ),
-                const Text('+10 LP'),
+                Text('+${GameStats.pointsForSource('miniDrop')} LP'),
               ],
             ),
             const SizedBox(height: 10),

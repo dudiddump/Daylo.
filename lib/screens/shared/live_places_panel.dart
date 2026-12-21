@@ -232,7 +232,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               ],
             ),
             Text(
-              'Near your selected area · Venue prices not verified',
+              '${dayloAreaLabel(dayloMapsArea.value)} · Harga venue belum diverifikasi',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 10),

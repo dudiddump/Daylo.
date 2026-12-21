@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/activity.dart';
 import '../../services/quest_service.dart';
+import '../../services/gamification_service.dart';
+import '../shared/quest_reward_label.dart';
 import '../quests/quest_detail_screen.dart';
 
 class ActivityDetailScreen extends StatefulWidget {
@@ -92,7 +94,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: const Text('Masuk My Quest Gueh!'),
+      ).showSnackBar(SnackBar(content: Text('Masuk My Quest Gueh! +${GameStats.pointsForSource('outside')} LP setelah selesai.'),
         action: SnackBarAction(label: 'See quest', onPressed: () { if (context.mounted) openQuestDetails(context, id); })));
     } catch (e) {
       debugPrint('Save quest error: $e');
@@ -272,6 +274,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                     mapsQuery: activity.mapsQuery,
                     people: people,
                   ),
+                  if (!_isSaved) ...[
+                    const QuestRewardLabel(quest: {'source': 'outside', 'status': 'active'}),
+                    const SizedBox(height: 8),
+                  ],
                   ElevatedButton.icon(
                     onPressed: _isSaving ? null : _isSaved && _savedQuestId != null
                         ? () => openQuestDetails(context, _savedQuestId!) : addToQuest,

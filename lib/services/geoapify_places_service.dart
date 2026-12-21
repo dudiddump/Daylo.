@@ -12,10 +12,57 @@ const dayloAreaCenters = <String, (double, double)>{
   'Jakarta Barat': (106.7555, -6.1670),
   'Jakarta Timur': (106.9004, -6.2250),
   'Jakarta Utara': (106.8650, -6.1320),
+  'Depok': (106.8186, -6.4025),
+  'Bogor': (106.7956, -6.5971),
+  'Tangerang': (106.6381, -6.1783),
+  'Bekasi': (106.9896, -6.2383),
+  'Bandung': (107.6191, -6.9175),
+  'Yogyakarta': (110.3695, -7.7956),
+  'Surabaya': (112.7521, -7.2575),
+  'Denpasar': (115.2167, -8.6705),
+  'Medan': (98.6722, 3.5952),
+  'Makassar': (119.4327, -5.1477),
+  'Semarang': (110.4203, -6.9667),
+  'Malang': (112.6304, -7.9666),
+  'Lombok (Mataram)': (116.1167, -8.5833),
+  'Labuan Bajo': (119.8877, -8.4964),
+  'Anyer': (105.9190, -6.0610),
+  'Pangandaran': (108.6533, -7.6950),
 };
+
+// New areas chosen with the Indonesia geocoder are kept for this session.
+final _customAreaCenters = <String, (double, double)>{};
+
+String rememberDayloArea(DayloPlace place) {
+  final label = place.address.trim().isNotEmpty ? place.address.trim() : place.name;
+  // The ID distinguishes similarly named destinations and avoids replacing presets.
+  final key = '$label [${place.id}]';
+  _customAreaCenters[key] = (place.lon, place.lat);
+  return key;
+}
+
+String dayloAreaLabel(String area) {
+  if (!_customAreaCenters.containsKey(area)) return area;
+  return area.substring(0, area.lastIndexOf(' ['));
+}
+
+(double, double)? dayloAreaCenter(String area) =>
+    dayloAreaCenters[area] ?? _customAreaCenters[area];
+
+int dayloAreaRadius(String area) {
+  if (area == 'All Jakarta') return 12000;
+  if (area.startsWith('Jakarta ')) return 5000;
+  return 25000;
+}
 
 // Only categories with a meaningful match. Other activities retain Maps search.
 const dayloPlaceCategories = <String, String>{
+  'nature_05': 'beach',
+  'nature_06': 'beach',
+  'nature_07': 'natural.mountain,leisure.park.nature_reserve',
+  'travel_04': 'camping.camp_site',
+  'nature_09': 'leisure.park.garden',
+  'social_04': 'beach',
   'nature_04': 'leisure.park',
   'photo_04': 'leisure.park',
   'nature_01': 'leisure.park',
@@ -112,9 +159,10 @@ class GeoapifyPlacesService {
     }
     final category = dayloPlaceCategories[activityId];
     if (category == null) return [];
-    final (lon, lat) =
-        dayloAreaCenters[area] ?? dayloAreaCenters['All Jakarta']!;
-    final radius = area == 'All Jakarta' ? 12000 : 5000;
+    final center = dayloAreaCenter(area);
+    if (center == null) throw StateError('Choose a valid area first.');
+    final (lon, lat) = center;
+    final radius = dayloAreaRadius(area);
     final uri = Uri.https('api.geoapify.com', '/v2/places', {
       'categories': category,
       'conditions': 'named',

@@ -36,6 +36,22 @@ class GameStats {
       ? 'The Explorer'
       : 'The Beginning';
 
+  /// One reward schedule for stats, quest details and the quest cards.
+  static int pointsForSource(Object? source) => switch (source) {
+    'miniDrop' => 10,
+    'dayDrop' => 30,
+    'outside' || 'personal' => 20,
+    'sharedLore' => 40,
+    _ => 0,
+  };
+
+  static int earnedPoints(Map<String, dynamic> quest, DateTime now) {
+    final stamp = quest['completedAt'];
+    if (quest['status'] != 'completed' || stamp is! Timestamp) return 0;
+    if (dayNumber(stamp.toDate()) > dayNumber(now)) return 0;
+    return pointsForSource(quest['source']);
+  }
+
   static DateTime weekStart(DateTime date) {
     final local = date.toLocal();
     return DateTime(local.year, local.month, local.day - local.weekday + 1);
@@ -79,34 +95,24 @@ class GameStats {
     final days = <int>{};
     final today = dayNumber(now);
     for (final quest in quests) {
-      if (quest['status'] != 'completed') continue;
-      final stamp = quest['completedAt'];
-      // Ignore local pending timestamps and malformed records.
-      if (stamp is! Timestamp) continue;
+      final reward = earnedPoints(quest, now);
+      if (reward == 0) continue;
+      points += reward;
+      final stamp = quest['completedAt'] as Timestamp;
       final day = dayNumber(stamp.toDate());
-      if (day > today) continue;
       switch (quest['source']) {
-        case 'miniDrop':
-          points += 10;
-          break;
         case 'dayDrop':
-          points += 30;
           daily++;
           break;
         case 'outside':
-          points += 20;
           outside++;
           break;
         case 'personal':
-          points += 20;
           personal++;
           break;
         case 'sharedLore':
-          points += 40;
           shared++;
           break;
-        default:
-          continue;
       }
       count++;
       days.add(day);

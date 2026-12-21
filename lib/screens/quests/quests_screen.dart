@@ -1,4 +1,6 @@
 import '../vault/lore_vault_screen.dart';
+import '../shared/quest_reward_label.dart';
+import '../../services/gamification_service.dart';
 import '../../core/constants/activity_presentation.dart';
 import '../shared/quest_guide_panel.dart';
 
@@ -186,7 +188,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Quest baru unlocked!'),
+        content: Text('Quest baru unlocked! +${GameStats.pointsForSource('personal')} LP setelah selesai.'),
         action: SnackBarAction(label: 'Lihat quest', onPressed: () { if (context.mounted) openQuestDetails(context, id); }),
       ));
     });
@@ -362,7 +364,11 @@ class _QuestsScreenState extends State<QuestsScreen> {
             ),
           ],
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
+          if (!completed)
+            Text('+${GameStats.pointsForSource('dayDrop')} LP kalau selesai',
+              style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 12)),
+          const SizedBox(height: 12),
 
           if (data == null) ...[
             Text(
@@ -782,6 +788,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
             const SizedBox(height: 16),
 
+            QuestRewardLabel(quest: data),
+            const SizedBox(height: 8),
             // STATUS
             Align(
               alignment: Alignment.centerLeft,
@@ -1007,7 +1015,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
               ),
             ]),
           SizedBox(
-            height: 216,
+            height: 230,
             child: ListView.separated(
               controller: _questScroll,
               scrollDirection: Axis.horizontal,
@@ -1058,6 +1066,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                           Text(completed ? '✓ Done' : 'On going',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: completed ? completedAccent : theme.colorScheme.primary)),
+                          QuestRewardLabel(quest: data, compact: true),
                           Row(children: [
                             Expanded(child: Text('Lihat detail', style: theme.textTheme.labelSmall)),
                             const Icon(Icons.chevron_right, size: 16),

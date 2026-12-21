@@ -4,7 +4,8 @@ import '../../services/geoapify_places_service.dart';
 
 class LocationPicker extends StatefulWidget {
   final String initialQuery;
-  const LocationPicker({super.key, this.initialQuery = ''});
+  final bool areaMode;
+  const LocationPicker({super.key, this.initialQuery = '', this.areaMode = false});
 
   @override
   State<LocationPicker> createState() => _LocationPickerState();
@@ -39,7 +40,7 @@ class _LocationPickerState extends State<LocationPicker> {
   Future<void> _search() async {
     final query = _query.text.trim();
     if (query.length < 3) {
-      setState(() => _message = 'Ketik nama tempat dan kota.');
+      setState(() => _message = widget.areaMode ? 'Ketik kota atau destinasi.' : 'Ketik nama tempat dan kota.');
       return;
     }
     final request = ++_request;
@@ -59,7 +60,7 @@ class _LocationPickerState extends State<LocationPicker> {
     } catch (_) {
       if (!mounted || request != _request) return;
       setState(() => _message = geoapifyKey.isEmpty
-          ? 'Search Maps belum connect. Kamu masih bisa isi lokasi manual.'
+          ? (widget.areaMode ? 'Search Maps belum connect. Pilih preset area dulu.' : 'Search Maps belum connect. Kamu masih bisa isi lokasi manual.')
           : 'Search lokasi gagal. Coba lagi.');
     } finally {
       if (mounted && request == _request) setState(() => _loading = false);
@@ -70,7 +71,7 @@ class _LocationPickerState extends State<LocationPicker> {
   Widget build(BuildContext context) {
     final selected = _selected;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pilih tempat')),
+      appBar: AppBar(title: Text(widget.areaMode ? 'Pilih area Indonesia' : 'Pilih tempat')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -80,7 +81,7 @@ class _LocationPickerState extends State<LocationPicker> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),
               decoration: InputDecoration(
-                hintText: 'Nama tempat, kota atau alamat',
+                hintText: widget.areaMode ? 'Kota, kabupaten atau destinasi' : 'Nama tempat, kota atau alamat',
                 suffixIcon: IconButton(onPressed: _loading ? null : _search,
                   icon: const Icon(Icons.search)),
               ),
@@ -128,7 +129,13 @@ class _LocationPickerState extends State<LocationPicker> {
                   leading: Icon(selected?.id == place.id ? Icons.check_circle : Icons.place_outlined),
                   title: Text(place.name),
                   subtitle: Text(place.address),
-                  onTap: () => setState(() => _selected = place),
+                  onTap: () {
+                    if (widget.areaMode) {
+                      Navigator.pop(context, place);
+                    } else {
+                      setState(() => _selected = place);
+                    }
+                  },
                 ),
               ),
           ],

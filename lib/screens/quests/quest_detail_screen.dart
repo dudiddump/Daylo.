@@ -1,4 +1,5 @@
 import '../shared/shared_plan_fields.dart';
+import '../shared/quest_reward_label.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/activity_presentation.dart';
@@ -108,6 +109,8 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
             const SizedBox(height: 8),
             Text(completed ? '✓ Done' : upcoming ? 'Upcoming' : active ? 'On going' : 'Unavailable',
               style: theme.textTheme.labelMedium),
+            const SizedBox(height: 8),
+            QuestRewardLabel(quest: quest),
             const SizedBox(height: 18),
             if ((quest['description']?.toString() ?? '').isNotEmpty)
               Text(dayloDataDescription(quest), style: theme.textTheme.bodyMedium),

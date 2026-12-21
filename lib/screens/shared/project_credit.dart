@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 class ProjectCredit extends StatelessWidget {
   const ProjectCredit({super.key});
 
-  static const release = '2026.12.21-r2';
+  static const release = '2026.12.21-r3';
   static const author = 'Talitha Khansa Fahira';
 
   @override

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../services/geoapify_places_service.dart';
+import 'location_picker.dart';
 
 const dayloJakartaAreas = <String>[
   'All Jakarta',
@@ -33,7 +35,7 @@ String dayloMapsQuery(String query) {
   }
   final area = dayloMapsArea.value == 'All Jakarta'
       ? 'Jakarta'
-      : dayloMapsArea.value;
+      : dayloAreaLabel(dayloMapsArea.value);
   return '${query.trim()} $area'.trim();
 }
 
@@ -55,27 +57,62 @@ Future<void> dayloOpenMaps(BuildContext context, String query) async {
   }
 }
 
+/// Presets work without geocoding. Search can select any returned Indonesian area.
+class DayloAreaField extends StatelessWidget {
+  final String area;
+  final ValueChanged<String> onChanged;
+  const DayloAreaField({super.key, required this.area, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = {...dayloAreaCenters.keys, area};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: area,
+          key: ValueKey(area),
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Mau ke mana?',
+            prefixIcon: Icon(Icons.location_on_outlined),
+          ),
+          items: choices.map((value) => DropdownMenuItem(
+            value: value,
+            child: Text(dayloAreaLabel(value), overflow: TextOverflow.ellipsis),
+          )).toList(),
+          onChanged: (value) {
+            if (value != null) onChanged(value);
+          },
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () async {
+              final place = await Navigator.of(context).push<DayloPlace>(
+                MaterialPageRoute(builder: (_) => const LocationPicker(areaMode: true)),
+              );
+              if (context.mounted && place != null) {
+                onChanged(rememberDayloArea(place));
+              }
+            },
+            icon: const Icon(Icons.search, size: 18),
+            label: const Text('Cari kota / destinasi lain'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class DayloMapsAreaPicker extends StatelessWidget {
   const DayloMapsAreaPicker({super.key});
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: dayloMapsArea,
-    builder: (context, area, _) => DropdownButtonFormField<String>(
-      initialValue: area,
-      key: ValueKey(area),
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Mau ke mana?',
-        prefixIcon: Icon(Icons.location_on_outlined),
-      ),
-      items: dayloJakartaAreas
-          .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-          .toList(),
-      onChanged: (value) {
-        if (value != null) {
-          dayloMapsArea.value = value;
-        }
-      },
+    builder: (context, area, _) => DayloAreaField(
+      area: area,
+      onChanged: (value) => dayloMapsArea.value = value,
     ),
   );
 }

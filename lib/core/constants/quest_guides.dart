@@ -6,6 +6,93 @@ class QuestGuide {
 }
 
 const questGuides = <String, QuestGuide>{
+  'nature_05': QuestGuide(
+    [
+      'Cek akses, cuaca dan biaya masuk pantai.',
+      'Nikmatin pantai di area yang aman.',
+      'Capture satu momen favorit.',
+    ],
+    ['Pantai wisata', 'Public beach'],
+  ),
+  'nature_06': QuestGuide(
+    [
+      'Cek cuaca dan waktu sunset.',
+      'Pilih spot publik yang aman dan rencana pulang.',
+      'Foto golden hour.',
+    ],
+    ['Pantai', 'Seaside viewpoint'],
+  ),
+  'nature_07': QuestGuide(
+    [
+      'Pilih jalur resmi sesuai kemampuan, cek izin dan cuaca.',
+      'Siapkan perlengkapan, air dan teman perjalanan.',
+      'Capture view dari spot aman tanpa keluar jalur.',
+    ],
+    ['Jalur hiking resmi', 'Nature reserve'],
+    minimumPeople: 2,
+  ),
+  'nature_08': QuestGuide(
+    [
+      'Cek akses resmi, cuaca dan kondisi jalur.',
+      'Datang bareng teman, tetap di area aman.',
+      'Foto air terjun dari titik yang diizinkan.',
+    ],
+    ['Curug', 'Air terjun wisata'],
+    minimumPeople: 2,
+  ),
+  'travel_04': QuestGuide(
+    [
+      'Booking campsite resmi dan cek fasilitas.',
+      'Siapkan perlengkapan dan rencana darurat.',
+      'Capture highlight camping tanpa meninggalkan sampah.',
+    ],
+    ['Camping ground', 'Campsite'],
+    minimumPeople: 2,
+  ),
+  'travel_05': QuestGuide(
+    [
+      'Cari operator resmi dan cek biaya serta cuaca.',
+      'Pakai perlengkapan keselamatan yang disediakan.',
+      'Capture highlight perjalanan dari area aman.',
+    ],
+    ['Island hopping operator', 'Pelabuhan wisata'],
+    minimumPeople: 2,
+  ),
+  'sports_04': QuestGuide(
+    [
+      'Pilih operator resmi dan cek kemampuan berenang serta cuaca.',
+      'Ikuti instruksi guide dan pakai perlengkapan keselamatan.',
+      'Capture momen tanpa menyentuh biota laut.',
+    ],
+    ['Snorkeling tour operator'],
+    minimumPeople: 2,
+  ),
+  'nature_09': QuestGuide(
+    [
+      'Cek jam buka dan tiket.',
+      'Jalan santai di jalur pengunjung.',
+      'Capture tanaman atau sudut favorit tanpa merusaknya.',
+    ],
+    ['Kebun raya', 'Botanical garden'],
+  ),
+  'travel_06': QuestGuide(
+    [
+      'Rencanakan rute, budget dan transport aman.',
+      'Berhenti di tempat yang diizinkan, jangan foto sambil berkendara.',
+      'Save satu highlight trip.',
+    ],
+    ['Destinasi wisata', 'Rest area'],
+    minimumPeople: 2,
+  ),
+  'social_04': QuestGuide(
+    [
+      'Pilih kegiatan atau area pantai yang mengizinkan cleanup.',
+      'Pakai sarung tangan, hindari benda tajam dan berbahaya.',
+      'Buang sampah di tempat yang sesuai dan capture hasilnya.',
+    ],
+    ['Pantai wisata', 'Beach cleanup community'],
+    minimumPeople: 2,
+  ),
   'nature_04': QuestGuide(
     [
       'Pilih rute aman di sekitar kamu.',
