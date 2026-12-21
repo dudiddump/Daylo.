@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'auth_screen.dart';
+import '../shared/project_credit.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -135,17 +136,8 @@ class WelcomeScreen extends StatelessWidget {
 
                             const SizedBox(height: 30),
 
-                            // FOOTER
-                            Text(
-                              'Build 2026.12.21-r1',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.sora(
-                                fontSize: 9,
-                                letterSpacing: 1.8,
-                                fontWeight: FontWeight.w500,
-                                color: colors.onSurface,
-                              ),
-                            ),
+                            // Project attribution and build version
+                            const ProjectCredit(),
                           ],
                         ),
                       ),

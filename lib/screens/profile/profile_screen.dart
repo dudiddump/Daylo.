@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import '../shared/project_credit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
@@ -180,13 +181,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'ME / PROFILE',
-            style: GoogleFonts.spaceMono(
-              fontSize: 11,
-              letterSpacing: 1,
-              color: colors.primary,
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              Text(
+                'ME / PROFILE',
+                style: GoogleFonts.spaceMono(
+                  fontSize: 11,
+                  letterSpacing: 1,
+                  color: colors.primary,
+                ),
+              ),
+              Text(
+                'Build ${ProjectCredit.release}',
+                style: typography.labelSmall?.copyWith(color: colors.onSurface),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           Text('Main Character.', style: typography.headlineLarge),
@@ -300,14 +313,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: const Text('Log out'),
           ),
           const SizedBox(height: 24),
-          Text(
-            'Daylo. • Build 2026.12.21-r1',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.spaceMono(
-              fontSize: 10,
-              color: colors.onSurface.withValues(alpha: 0.5),
-            ),
-          ),
+          const ProjectCredit(),
         ],
       ),
     );
